@@ -29,7 +29,7 @@ public final class ThemeStore {
             CATEGORY_ALL, CATEGORY_VIDEO, CATEGORY_FLOW, CATEGORY_SIRI, CATEGORY_SHIMMER, CATEGORY_MINE
     };
     public static final String[] CATEGORY_NAMES = {
-            "✦ 推荐画廊", "▤ 视频主题", "✧ 流光特效", "◉ Siri / Gemini", "✺ 扫光", "★ 我的主题"
+            "✦ 推荐主题", "▤ 视频主题", "✧ 流光特效", "◉ Siri / Gemini", "✺ 扫光", "★ 我的主题"
     };
 
     public static final String THEMES_DIR = "/sdcard/Movies/jetour_themes";

@@ -110,7 +110,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/galleryTune"
-                    style="@style/Widget.Jetour.Button.Rounded"
+                    style="@style/Widget.Jetour.Button.PillOutlined"
                     android:layout_width="wrap_content"
                     android:layout_height="42dp"
                     android:layout_marginStart="10dp"
@@ -122,42 +122,32 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 右下指示点与翻页 -->
+    <!-- 左右翻页：圆形按钮，图片两侧垂直居中 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/galleryPrev"
+        style="@style/Widget.Jetour.Button.NavCircle"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="24dp"
+        android:text="‹" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/galleryNext"
+        style="@style/Widget.Jetour.Button.NavCircle"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="24dp"
+        android:text="›" />
+
+    <!-- 数量标识：底部居中，元素在指示框内垂直居中 -->
     <LinearLayout
+        android:id="@+id/galleryDots"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="30dp"
-        android:layout_marginBottom="32dp"
-        android:gravity="end"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/galleryPrev"
-                style="@style/Widget.Jetour.Button.Rounded"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:text="‹" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/galleryNext"
-                style="@style/Widget.Jetour.Button.Rounded"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:text="›" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/galleryDots"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal" />
-    </LinearLayout>
+        android:layout_height="16dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal" />
 </com.qianxian.JetourWallpaper.SwipeGalleryLayout>

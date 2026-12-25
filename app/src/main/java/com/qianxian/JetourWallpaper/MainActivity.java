@@ -52,7 +52,7 @@ import java.util.function.Consumer;
 
 /**
  * 主题商城主界面：
- *   - 共享多分类 Rail + 4 页容器（推荐画廊 / 分类浏览 / 混搭工作台 / 我的主题）
+ *   - 共享多分类 Rail + 4 页容器（推荐主题 / 分类浏览 / 混搭工作台 / 我的主题）
  *   - 保留视频源浏览、流光参数、启停悬浮服务与运行时权限申请能力
  */
 public class MainActivity extends AppCompatActivity {
@@ -92,7 +92,7 @@ public class MainActivity extends AppCompatActivity {
             AudioVisualizerView.STYLE_GEMINI_GLOW
     };
     private static final String[] GALLERY_CAT_LABELS = {
-            "全屏画廊", "视频", "流光", "Siri / Gemini", "扫光", "我的主题"
+            "全屏主题", "视频", "流光", "Siri / Gemini", "扫光", "我的主题"
     };
 
     private SharedPreferences prefs;
@@ -117,7 +117,7 @@ public class MainActivity extends AppCompatActivity {
     private String chosenVideoPath = "";
     private boolean syncingWorkbench = false;
 
-    // 页 1：画廊
+    // 页 1：主题
     private ThemePreviewView galleryBg;
     private AudioVisualizerView galleryGlow;
     private TextView galleryCounter;
@@ -278,6 +278,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void initShell() {
         pageContainer = findViewById(R.id.pageContainer);
+        try {
+            android.content.pm.PackageInfo pi =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            ((TextView) findViewById(R.id.railVersion)).setText("v" + pi.versionName);
+        } catch (Exception ignored) { }
 
         int[] ids = {
                 R.id.navGallery, R.id.navMine, R.id.navCatalog, R.id.navWorkbench
@@ -334,13 +339,13 @@ public class MainActivity extends AppCompatActivity {
     private static String categoryName(String category) {
         for (int i = 0; i < ThemeStore.CATEGORIES.length; i++) {
             if (ThemeStore.CATEGORIES[i].equals(category)) {
-                return GALLERY_CAT_LABELS[i].replace("全屏画廊", "推荐画廊");
+                return GALLERY_CAT_LABELS[i].replace("全屏主题", "推荐主题");
             }
         }
-        return "推荐画廊";
+        return "推荐主题";
     }
 
-    // ==================== 页 1：全屏沉浸画廊 ====================
+    // ==================== 页 1：全屏沉浸主题 ====================
 
     private void initGallery() {
         pages[PAGE_GALLERY] = inflatePage(R.layout.page_gallery);
@@ -429,6 +434,7 @@ public class MainActivity extends AppCompatActivity {
             View v = new View(this);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     i == galleryIndex ? activeDot : dot, dot);
+            lp.gravity = android.view.Gravity.CENTER_VERTICAL;
             if (i > 0) lp.setMarginStart(dotGap);
             v.setBackgroundColor(i == galleryIndex ? 0xFFE4E8F0 : 0x59FFFFFF);
             galleryDots.addView(v, lp);
