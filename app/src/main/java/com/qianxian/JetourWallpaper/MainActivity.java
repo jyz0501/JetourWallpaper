@@ -508,6 +508,7 @@ public class MainActivity extends AppCompatActivity {
             final TextView desc;
             final TextView badge;
             final MaterialButton apply;
+            final MaterialButton delete;
             VH(View v) {
                 super(v);
                 card = (MaterialCardView) v;
@@ -516,6 +517,7 @@ public class MainActivity extends AppCompatActivity {
                 desc = v.findViewById(R.id.itemDesc);
                 badge = v.findViewById(R.id.itemBadge);
                 apply = v.findViewById(R.id.itemApply);
+                delete = v.findViewById(R.id.itemDelete);
             }
         }
 
@@ -536,6 +538,12 @@ public class MainActivity extends AppCompatActivity {
             styleChip(h.apply, selected);
             h.itemView.setOnClickListener(v -> selectCatalog(t));
             h.apply.setOnClickListener(v -> applyTheme(t));
+            if (t.builtin) {
+                h.delete.setVisibility(View.GONE);
+            } else {
+                h.delete.setVisibility(View.VISIBLE);
+                h.delete.setOnClickListener(v -> confirmDeleteTheme(t));
+            }
         }
 
         @Override public int getItemCount() { return catalogItems.size(); }
@@ -989,16 +997,7 @@ public class MainActivity extends AppCompatActivity {
                 h.delete.setVisibility(View.GONE);
             } else {
                 h.delete.setVisibility(View.VISIBLE);
-                h.delete.setOnClickListener(v -> new MaterialAlertDialogBuilder(MainActivity.this)
-                        .setTitle("删除主题")
-                        .setMessage("确定删除「" + t.name + "」？")
-                        .setPositiveButton("删除", (d, which) -> {
-                            ThemeStore.deleteMine(t);
-                            refreshMine();
-                            Toast.makeText(MainActivity.this, "已删除", Toast.LENGTH_SHORT).show();
-                        })
-                        .setNegativeButton("取消", null)
-                        .show());
+                h.delete.setOnClickListener(v -> confirmDeleteTheme(t));
             }
         }
 
@@ -1006,6 +1005,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ==================== 主题应用与配置 ====================
+
+    /** 删除自建主题并同步刷新「我的主题」与「所有主题」两页。 */
+    private void confirmDeleteTheme(ThemeItem t) {
+        if (t == null || t.builtin) return;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("删除主题")
+                .setMessage("确定删除「" + t.name + "」？")
+                .setPositiveButton("删除", (d, which) -> {
+                    if (ThemeStore.deleteMine(t)) {
+                        refreshMine();
+                        if (currentPage == PAGE_CATALOG) refreshCatalog();
+                        Toast.makeText(this, "已删除：" + t.name, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "删除失败", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
 
     private void applyTheme(ThemeItem t) {
         if (t == null) return;
