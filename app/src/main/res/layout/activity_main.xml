@@ -32,7 +32,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="v1.0.3"
+                android:text="v1.0.24"
                 android:textColor="#FF7A7A88"
                 android:textSize="11sp" />
 
