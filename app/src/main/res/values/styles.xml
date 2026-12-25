@@ -20,6 +20,57 @@
         <item name="colorOnSurface">#FFFFFFFF</item>
         <item name="colorOnSurfaceVariant">#FFB3B3BD</item>
         <item name="colorOutline">#33FFFFFF</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Jetour.AlertDialog</item>
+    </style>
+
+    <!-- Material3 弹窗：统一深色圆角卡片与椭圆按钮 -->
+    <style name="ShapeAppearance.Jetour.Dialog" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="TextAppearance.Jetour.DialogTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Jetour.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.Jetour.DialogTitle</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.Jetour.DialogBody" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">#FFC8C8D4</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="Widget.Jetour.DialogButton.Positive" parent="Widget.Jetour.Button.Pill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:layout_marginStart">10dp</item>
+    </style>
+
+    <style name="Widget.Jetour.DialogButton.Negative" parent="Widget.Jetour.Button.PillOutlined">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+
+    <style name="ThemeOverlay.Jetour.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="backgroundTint">#FF1C1C22</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Dialog</item>
+        <item name="elevation">8dp</item>
+        <item name="dialogPreferredPadding">28dp</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Widget.Jetour.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.Jetour.DialogBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Jetour.DialogButton.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Jetour.DialogButton.Negative</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Jetour.DialogButton.Negative</item>
     </style>
 
     <!-- Material3 形状：圆角（次要按钮）与椭圆（主要按钮） -->
