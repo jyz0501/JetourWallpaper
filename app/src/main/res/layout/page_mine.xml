@@ -43,11 +43,11 @@
             android:layout_weight="1" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/mineImport"
+            android:id="@+id/mineExport"
             style="@style/Widget.Jetour.Button.Rounded"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:text="＋ 导入主题包" />
+            android:text="导出主题包" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/mineToWorkbench"
@@ -160,7 +160,7 @@
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/mineExport"
+                        android:id="@+id/mineImport"
                         style="@style/Widget.Jetour.Button.Rounded"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
@@ -168,11 +168,11 @@
                         android:minWidth="0dp"
                         android:paddingStart="6dp"
                         android:paddingEnd="6dp"
-                        android:text="导出主题包" />
+                        android:text="＋ 导入主题包" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/mineDesktop"
-                        style="@style/Widget.Jetour.Button.Pill"
+                        style="@style/Widget.Jetour.Button.Rounded"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_marginStart="8dp"
@@ -183,13 +183,27 @@
                         android:text="桌面预览" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/mineStopService"
-                    style="@style/Widget.Jetour.Button.Rounded"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
-                    android:layout_marginTop="8dp"
-                    android:text="停止所有效果" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="后台自动启动 · 返回设置停用"
+                        android:textColor="#FFE8E8F0"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/mineAutoBg"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

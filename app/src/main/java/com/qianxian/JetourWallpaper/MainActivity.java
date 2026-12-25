@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREF_FLOW_BRIGHTNESS = "flow_brightness_pct";
     private static final String PREF_FLOW_SPEED = "flow_speed_pct";
     private static final String PREF_VIDEO_ENABLED = "video_enabled";
+    private static final String PREF_AUTO_BG_EFFECTS = "auto_bg_effects";
 
     private static final int REQ_AUDIO_PERM = 1001;
 
@@ -111,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
     // 共享状态
     private boolean videoEnabled = true;
     private boolean flowEnabled = true;
+    private boolean autoBgEffects = true;
     private ThemeItem applied;
     private ThemeItem draft;
     private List<VideoSource.Item> videoItems = new ArrayList<>();
@@ -168,6 +170,7 @@ public class MainActivity extends AppCompatActivity {
     private ThemePreviewView mineCurrentPreview;
     private TextView mineCurrentName;
     private TextView mineCurrentInfo;
+    private MaterialSwitch mineAutoBg;
     private List<ThemeItem> mineItems = new ArrayList<>();
     private final MineAdapter mineAdapter = new MineAdapter();
 
@@ -190,9 +193,10 @@ public class MainActivity extends AppCompatActivity {
         runMigrations();
 
         flowEnabled = prefs.getBoolean(PREF_FLOW_ENABLED, true);
+        autoBgEffects = prefs.getBoolean(PREF_AUTO_BG_EFFECTS, true);
         boolean cfgExists = new File(WallpaperConfig.CONFIG_PATH).exists();
         WallpaperConfig.State cfg = WallpaperConfig.read();
-        videoEnabled = cfgExists ? cfg.enabled : prefs.getBoolean(PREF_VIDEO_ENABLED, true);
+        videoEnabled = prefs.getBoolean(PREF_VIDEO_ENABLED, true);
         chosenVideoPath = cfgExists
                 ? WallpaperConfig.fromConfigPath(cfg.videoPath, this)
                 : VideoSource.currentPath(this);
@@ -229,17 +233,16 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         ensurePermissionsThen(() -> analyzer.start(this));
-        pauseDesktopEffects();
     }
 
-    /** 进入设置后台：临时停止桌面视频与悬浮流光，后台设置项与实时预览仍可操作。 */
+    /** 进入设置前台：临时停止桌面视频与悬浮流光，避免与界面预览重叠。 */
     private void pauseDesktopEffects() {
         stopService(new Intent(this, OverlayService.class));
         WallpaperConfig.write(false, WallpaperConfig.toConfigPath(chosenVideoPath),
                 WallpaperConfig.DEFAULT_PAGE);
     }
 
-    /** 离开设置后台：按当前开关状态恢复桌面视频与悬浮流光。 */
+    /** 切到后台：按当前开关状态恢复桌面视频与悬浮流光。 */
     private void resumeDesktopEffects() {
         WallpaperConfig.State cfg = WallpaperConfig.read();
         if (videoEnabled && !cfg.enabled) {
@@ -858,6 +861,12 @@ public class MainActivity extends AppCompatActivity {
         mineCurrentPreview = findViewById(R.id.mineCurrentPreview);
         mineCurrentName = findViewById(R.id.mineCurrentName);
         mineCurrentInfo = findViewById(R.id.mineCurrentInfo);
+        mineAutoBg = findViewById(R.id.mineAutoBg);
+        mineAutoBg.setChecked(autoBgEffects);
+        mineAutoBg.setOnCheckedChangeListener((b, checked) -> {
+            autoBgEffects = checked;
+            prefs.edit().putBoolean(PREF_AUTO_BG_EFFECTS, checked).apply();
+        });
         mineGrid.setLayoutManager(new GridLayoutManager(this, 3));
         int halfGap = (int) (12 * density);
         mineGrid.addItemDecoration(new RecyclerView.ItemDecoration() {
@@ -881,10 +890,6 @@ public class MainActivity extends AppCompatActivity {
             ThemeStore.apply(this, applied, videoEnabled);
             startService(new Intent(MainActivity.this, OverlayService.class));
             finish();
-        });
-        findViewById(R.id.mineStopService).setOnClickListener(v -> {
-            pauseDesktopEffects();
-            Toast.makeText(this, "已停止所有桌面效果", Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -1314,8 +1319,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (autoBgEffects) pauseDesktopEffects();
+    }
+
+    @Override
+    protected void onPause() {
+        if (autoBgEffects) resumeDesktopEffects();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
-        resumeDesktopEffects();
         super.onDestroy();
         if (analyzer != null) analyzer.stop();
     }
