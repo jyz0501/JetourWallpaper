@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.qianxian.JetourWallpaper.SwipeGalleryLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.qianxian.MyCarTheme.SwipeGalleryLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FF0C0C0C">
 
     <!-- 全屏主题背景 + 贴边流光 -->
-    <com.qianxian.JetourWallpaper.ThemePreviewView
+    <com.qianxian.MyCarTheme.ThemePreviewView
         android:id="@+id/galleryBg"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <com.qianxian.JetourWallpaper.AudioVisualizerView
+    <com.qianxian.MyCarTheme.AudioVisualizerView
         android:id="@+id/galleryGlow"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -150,4 +150,4 @@
         android:layout_marginBottom="28dp"
         android:gravity="center_vertical"
         android:orientation="horizontal" />
-</com.qianxian.JetourWallpaper.SwipeGalleryLayout>
+</com.qianxian.MyCarTheme.SwipeGalleryLayout>

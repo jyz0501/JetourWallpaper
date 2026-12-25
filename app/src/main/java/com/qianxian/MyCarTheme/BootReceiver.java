@@ -1,4 +1,4 @@
-package com.qianxian.JetourWallpaper;
+package com.qianxian.MyCarTheme;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

@@ -1,4 +1,4 @@
-package com.qianxian.JetourWallpaper;
+package com.qianxian.MyCarTheme;
 
 import android.Manifest;
 import android.content.Context;
@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
@@ -39,6 +40,8 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
+import com.qianxian.MyCarTheme.online.OnlineTheme;
+import com.qianxian.MyCarTheme.online.OnlineThemeManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -63,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int PAGE_CATALOG = 1;
     private static final int PAGE_WORKBENCH = 2;
     private static final int PAGE_MINE = 3;
+    private static final int PAGE_ONLINE = 4;
 
     private static final String PREF_FLOW_ENABLED = "flow_enabled";
     private static final String PREF_FLOW_WIDTH = "flow_width_dp";
@@ -109,7 +113,7 @@ public class MainActivity extends AppCompatActivity {
     // 外壳
     private FrameLayout pageContainer;
     private final Map<Integer, MaterialButton> railButtons = new HashMap<>();
-    private final View[] pages = new View[4];
+    private final View[] pages = new View[5];
     private int currentPage = PAGE_GALLERY;
     private String currentCategory = ThemeStore.CATEGORY_ALL;
 
@@ -178,6 +182,12 @@ public class MainActivity extends AppCompatActivity {
     private List<ThemeItem> mineItems = new ArrayList<>();
     private final MineAdapter mineAdapter = new MineAdapter();
 
+    // 页 5：在线主题（开放资源接口）
+    private RecyclerView onlineList;
+    private TextView onlineStatus;
+    private List<OnlineTheme> onlineItems = new ArrayList<>();
+    private final OnlineAdapter onlineAdapter = new OnlineAdapter();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -235,6 +245,7 @@ public class MainActivity extends AppCompatActivity {
         initCatalog();
         initWorkbench();
         initMine();
+        initOnline();
         navigate(PAGE_GALLERY, ThemeStore.CATEGORY_ALL);
 
         analyzer = AudioAnalyzer.get();
@@ -299,7 +310,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) { }
 
         int[] ids = {
-                R.id.navGallery, R.id.navMine, R.id.navCatalog, R.id.navWorkbench
+                R.id.navGallery, R.id.navMine, R.id.navCatalog, R.id.navOnline, R.id.navWorkbench
         };
         for (int id : ids) {
             railButtons.put(id, findViewById(id));
@@ -320,9 +331,9 @@ public class MainActivity extends AppCompatActivity {
             playKnock();
             navigate(PAGE_WORKBENCH, currentCategory);
         });
-        findViewById(R.id.navOnline).setOnClickListener(v -> {
+        railButtons.get(R.id.navOnline).setOnClickListener(v -> {
             playKnock();
-            Toast.makeText(this, "在线壁纸待上线…", Toast.LENGTH_SHORT).show();
+            navigate(PAGE_ONLINE, currentCategory);
         });
     }
 
@@ -361,10 +372,13 @@ public class MainActivity extends AppCompatActivity {
             if (wbScroll != null) wbScroll.scrollTo(0, 0);
         } else if (page == PAGE_MINE) {
             refreshMine();
+        } else if (page == PAGE_ONLINE) {
+            refreshOnline();
         }
     }
 
     private static int navIdFor(int page, String category) {
+        if (page == PAGE_ONLINE) return R.id.navOnline;
         if (page == PAGE_CATALOG) return R.id.navCatalog;
         if (page == PAGE_WORKBENCH) return R.id.navWorkbench;
         if (page == PAGE_MINE) return R.id.navMine;
@@ -1385,5 +1399,110 @@ public class MainActivity extends AppCompatActivity {
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
+    }
+
+    // ==================== 页 5：在线主题（开放资源接口） ====================
+
+    private void initOnline() {
+        pages[PAGE_ONLINE] = inflatePage(R.layout.page_online);
+        onlineList = findViewById(R.id.onlineList);
+        onlineStatus = findViewById(R.id.onlineStatus);
+        onlineList.setLayoutManager(new LinearLayoutManager(this));
+        onlineList.setAdapter(onlineAdapter);
+        findViewById(R.id.onlineRefresh).setOnClickListener(v -> {
+            playKnock();
+            refreshOnline();
+        });
+        findViewById(R.id.onlineConfig).setOnClickListener(v -> {
+            playKnock();
+            showOnlineConfigDialog();
+        });
+    }
+
+    private void refreshOnline() {
+        OnlineThemeManager.Config cfg = OnlineThemeManager.get().getConfig();
+        onlineStatus.setText(cfg.enabled && !cfg.endpoint.isEmpty()
+                ? "接口已配置：" + cfg.endpoint
+                : "未配置在线接口（可通过注册 Provider 接入）");
+        OnlineThemeManager.get().refreshAsync(res -> {
+            onlineItems = res.ok && res.themes != null ? res.themes : new ArrayList<>();
+            onlineAdapter.notifyDataSetChanged();
+            onlineStatus.setText(res.ok
+                    ? "提供方 " + res.providerName + " · 共 " + onlineItems.size() + " 款"
+                    : "拉取失败：" + res.error);
+        });
+    }
+
+    private void showOnlineConfigDialog() {
+        OnlineThemeManager.Config cfg = OnlineThemeManager.get().getConfig();
+        EditText input = new EditText(this);
+        input.setText(cfg.endpoint);
+        input.setHint("https://your-platform.example.com/api/themes.json");
+        input.setTextColor(0xFFFFFFFF);
+        input.setHintTextColor(0xFF7A7A88);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("在线资源接口")
+                .setMessage("也可直接编辑 /sdcard/Movies/mycartheme_online.json 配置 endpoint 与 headers")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存并刷新", (d, w) -> {
+                    cfg.endpoint = input.getText().toString().trim();
+                    OnlineThemeManager.get().saveConfig(cfg);
+                    refreshOnline();
+                })
+                .show();
+    }
+
+    private void downloadAndApply(OnlineTheme t) {
+        Toast.makeText(this, "正在获取「" + t.name + "」…", Toast.LENGTH_SHORT).show();
+        OnlineThemeManager.get().downloadAsync(t, item -> {
+            applyTheme(item);
+            Toast.makeText(this, "已应用在线主题：" + item.name, Toast.LENGTH_SHORT).show();
+        }, err -> Toast.makeText(this, "获取失败：" + err, Toast.LENGTH_LONG).show());
+    }
+
+    private final class OnlineAdapter extends RecyclerView.Adapter<OnlineAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final ThemePreviewView thumb;
+            final TextView name;
+            final TextView desc;
+            final TextView badge;
+            final MaterialButton apply;
+            VH(View v) {
+                super(v);
+                thumb = v.findViewById(R.id.itemThumb);
+                name = v.findViewById(R.id.itemName);
+                desc = v.findViewById(R.id.itemDesc);
+                badge = v.findViewById(R.id.itemBadge);
+                apply = v.findViewById(R.id.itemApply);
+                v.findViewById(R.id.itemDelete).setVisibility(View.GONE);
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            return new VH(LayoutInflater.from(MainActivity.this)
+                    .inflate(R.layout.item_theme, parent, false));
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            OnlineTheme t = onlineItems.get(pos);
+            h.name.setText(t.name);
+            h.desc.setText(t.desc == null || t.desc.isEmpty() ? t.videoUrl : t.desc);
+            h.badge.setText("在线资源 · 视频 + 图片 · " + styleName(t.style));
+            File cached = new File(ThemeStore.THEMES_DIR, t.safeId() + File.separator + "thumb.jpg");
+            if (cached.isFile()) {
+                try {
+                    h.thumb.setThumbnail(BitmapFactory.decodeFile(cached.getAbsolutePath()));
+                } catch (Throwable ignored) {
+                    h.thumb.setEdgeGlow(t.previewColors);
+                }
+            } else {
+                h.thumb.setEdgeGlow(t.previewColors);
+            }
+            h.apply.setText("获取并应用");
+            h.apply.setOnClickListener(v -> downloadAndApply(t));
+        }
+
+        @Override public int getItemCount() { return onlineItems.size(); }
     }
 }

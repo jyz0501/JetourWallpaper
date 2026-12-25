@@ -16,7 +16,7 @@
         android:orientation="horizontal"
         android:padding="12dp">
 
-        <com.qianxian.JetourWallpaper.ThemePreviewView
+        <com.qianxian.MyCarTheme.ThemePreviewView
             android:id="@+id/itemThumb"
             android:layout_width="150dp"
             android:layout_height="82dp" />

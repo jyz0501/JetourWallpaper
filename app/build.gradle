@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.qianxian.JetourWallpaper'
+    namespace 'com.qianxian.MyCarTheme'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.qianxian.JetourWallpaper"
+        applicationId "com.qianxian.MyCarTheme"
         minSdk 26
         targetSdk 34
-        versionCode 124
-        versionName "1.0.24"
+        versionCode 125
+        versionName "1.0.25"
     }
 
     buildTypes {
@@ -29,10 +29,10 @@ android {
     }
 
     // 统一打包文件名格式：应用名_版本号_日期_AOSP-Platform.apk
-    // 例：JetourLivewallpaper_3.0_20261111_AOSP-Platform.apk
+    // 例：MyCarTheme_3.0_20261111_AOSP-Platform.apk
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
-            def appName = "JetourLivewallpaper"
+            def appName = "MyCarTheme"
             def version = variant.versionName
             def date = new Date().format("yyyyMMdd")
             outputFileName = "${appName}_${version}_${date}_AOSP-Platform.apk"

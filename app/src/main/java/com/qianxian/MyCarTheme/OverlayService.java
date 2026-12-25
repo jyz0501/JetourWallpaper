@@ -1,4 +1,4 @@
-package com.qianxian.JetourWallpaper;
+package com.qianxian.MyCarTheme;
 
 import android.app.ActivityManager;
 import android.app.Notification;
@@ -161,7 +161,7 @@ public class OverlayService extends Service {
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
-            lp.setTitle("JetourWallpaperFlowLight");
+            lp.setTitle("MyCarThemeFlowLight");
             try {
                 wm.addView(container, lp);
                 flowOverlayView = container;
@@ -457,7 +457,7 @@ public class OverlayService extends Service {
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             fLp.gravity = Gravity.TOP | Gravity.START;
-            fLp.setTitle("JetourWallpaperOverlay");
+            fLp.setTitle("MyCarThemeOverlay");
             
             FrameLayout c = new FrameLayout(this);
             c.setLayoutParams(new FrameLayout.LayoutParams(screenW, screenH));
@@ -534,7 +534,7 @@ public class OverlayService extends Service {
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = Math.max(0, Math.min(dm.widthPixels - size, savedX >= 0 ? savedX : defaultX));
         lp.y = Math.max(0, Math.min(dm.heightPixels - size, savedY >= 0 ? savedY : defaultY));
-        lp.setTitle("JetourWallpaperSettingsBtn");
+        lp.setTitle("MyCarThemeSettingsBtn");
 
         TextView btn = new TextView(this);
         btn.setText("\u2699");

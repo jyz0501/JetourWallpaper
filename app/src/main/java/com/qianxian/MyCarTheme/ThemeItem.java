@@ -1,4 +1,4 @@
-package com.qianxian.JetourWallpaper;
+package com.qianxian.MyCarTheme;
 
 /** 主题商城的主题条目：一组视频源 + 流光样式 + 参数 + 预览色板。 */
 public class ThemeItem {

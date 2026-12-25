@@ -27,15 +27,15 @@ ADB = os.environ.get(
 )
 SERIAL = os.environ.get("CAR_SERIAL", "77259f1f")
 FFMPEG = os.environ.get("CAR_FFMPEG", imageio_ffmpeg.get_ffmpeg_exe())
-PACKAGE = os.environ.get("CAR_PACKAGE", "com.qianxian.JetourWallpaper")
+PACKAGE = os.environ.get("CAR_PACKAGE", "com.qianxian.MyCarTheme")
 FPS = int(os.environ.get("CAR_FPS", "10"))
 WIDTH = int(os.environ.get("CAR_WIDTH", "1280"))
 HEIGHT = int(os.environ.get("CAR_HEIGHT", "720"))
 BITRATE = int(os.environ.get("CAR_BITRATE", "2000000"))
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-START_ACTION = "com.qianxian.JetourWallpaper.action.START_OVERLAY"
-STOP_ACTION = "com.qianxian.JetourWallpaper.action.STOP_OVERLAY"
+START_ACTION = "com.qianxian.MyCarTheme.action.START_OVERLAY"
+STOP_ACTION = "com.qianxian.MyCarTheme.action.STOP_OVERLAY"
 CONFIG_PATH = "/sdcard/Movies/jetour_wallpaper.json"
 MOVIES_DIR = "/sdcard/Movies"
 WORKSPACE = os.environ.get("CAR_WORKSPACE", r"d:\dev\LiveWallpaperApp")

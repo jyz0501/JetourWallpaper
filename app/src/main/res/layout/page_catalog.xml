@@ -89,12 +89,12 @@
             android:layout_marginTop="12dp"
             android:layout_weight="1">
 
-            <com.qianxian.JetourWallpaper.ThemePreviewView
+            <com.qianxian.MyCarTheme.ThemePreviewView
                 android:id="@+id/catalogPreview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
-            <com.qianxian.JetourWallpaper.AudioVisualizerView
+            <com.qianxian.MyCarTheme.AudioVisualizerView
                 android:id="@+id/catalogGlow"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
