@@ -20,7 +20,9 @@ import android.preference.PreferenceManager;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.Surface;
+import android.view.ViewConfiguration;
 import android.view.TextureView;
 import android.view.View;
 import android.view.WindowManager;
@@ -35,6 +37,8 @@ import java.util.List;
 public class OverlayService extends Service {
     private static final String TAG = "OverlayService";
     private static final String CHAN_ID = "overlay_video";
+    private static final String PREF_GEAR_X = "gear_pos_x";
+    private static final String PREF_GEAR_Y = "gear_pos_y";
     private static final int NOTI_ID = 0xA1;
     private static final String LAUNCHER_PKG = "com.autolink.launcher";
     private static final long POLL_MS = 500L;
@@ -104,11 +108,12 @@ public class OverlayService extends Service {
             Log.i(TAG, "launcher " + LAUNCHER_PKG + " not installed, overlay always visible");
         }
         addOverlay();
-        addSettingsButton();
         startLogcatWatcher();
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         startFlowLight();
+        // 齿轮按钮与流光层同级且后添加，保证 Z 序始终位于流光之上
+        addSettingsButton();
         handler.post(poller);
     }
 
@@ -503,25 +508,37 @@ public class OverlayService extends Service {
         });
     }
 
+    /** 设置齿轮按钮 Z 序置顶：与流光层同级的最高窗口类型，且在其之后添加。 */
     private void addSettingsButton() {
         if (wm == null) return;
-        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+        int[] topTypes = new int[] {
+                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        // 2010 最高层
+                WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,        // 2007 兼容兜底
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY  // 2038 普通叠加层
+        };
 
-        int size = dp(40);
+        int size = dp(36);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 size, size,
-                type,
+                topTypes[0],
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.START;
+        final android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        wm.getDefaultDisplay().getRealMetrics(dm);
+        int defaultX = (int) (dm.widthPixels * 0.719f) - size / 2;
+        int defaultY = dp(13);
+        int savedX = prefs == null ? -1 : prefs.getInt(PREF_GEAR_X, -1);
+        int savedY = prefs == null ? -1 : prefs.getInt(PREF_GEAR_Y, -1);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = Math.max(0, Math.min(dm.widthPixels - size, savedX >= 0 ? savedX : defaultX));
+        lp.y = Math.max(0, Math.min(dm.heightPixels - size, savedY >= 0 ? savedY : defaultY));
         lp.setTitle("JetourWallpaperSettingsBtn");
 
         TextView btn = new TextView(this);
-        btn.setText("\u2699"); 
-        btn.setTextSize(20);
+        btn.setText("\u2699");
+        btn.setTextSize(18);
         btn.setTextColor(0xFFFFFFFF);
         btn.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
@@ -529,30 +546,84 @@ public class OverlayService extends Service {
         bg.setColor(0x66000000);
         btn.setBackground(bg);
 
-        
-        btn.setOnClickListener(v -> {
-            manualHide = !manualHide;
-            v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-            updateVisibility();
-            Log.i(TAG, "gear single click -> manualHide=" + manualHide);
-        });
-
-        
-        btn.setOnLongClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        final int[] startScreen = new int[2];
+        final float[] downPos = new float[2];
+        final boolean[] moved = {false};
+        final int touchSlop = dp(6);
+        final Runnable longPress = () -> {
+            if (moved[0]) return;
+            btn.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             Intent i = new Intent(this, MainActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
-            return true;
+        };
+        btn.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    downPos[0] = event.getRawX();
+                    downPos[1] = event.getRawY();
+                    v.getLocationOnScreen(startScreen);
+                    moved[0] = false;
+                    handler.removeCallbacks(longPress);
+                    handler.postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = event.getRawX() - downPos[0];
+                    float dy = event.getRawY() - downPos[1];
+                    if (!moved[0] && Math.hypot(dx, dy) > touchSlop) {
+                        moved[0] = true;
+                        handler.removeCallbacks(longPress);
+                    }
+                    if (moved[0]) {
+                        int x = Math.max(0, Math.min(dm.widthPixels - size,
+                                startScreen[0] + (int) dx));
+                        int y = Math.max(0, Math.min(dm.heightPixels - size,
+                                startScreen[1] + (int) dy));
+                        lp.x = x;
+                        lp.y = y;
+                        try { wm.updateViewLayout(v, lp); } catch (Exception ignored) { }
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                    handler.removeCallbacks(longPress);
+                    if (moved[0]) {
+                        if (prefs != null) {
+                            prefs.edit().putInt(PREF_GEAR_X, lp.x)
+                                    .putInt(PREF_GEAR_Y, lp.y).apply();
+                        }
+                        Log.i(TAG, "gear moved to lp=(" + lp.x + "," + lp.y + ")");
+                    } else {
+                        manualHide = !manualHide;
+                        v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                        updateVisibility();
+                        Log.i(TAG, "gear single click -> manualHide=" + manualHide);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    handler.removeCallbacks(longPress);
+                    return true;
+                default:
+                    return true;
+            }
         });
 
-        try {
-            wm.addView(btn, lp);
-            settingsButton = btn;
-            settingsButton.setAlpha(0f); 
-        } catch (Exception e) {
-            Log.e(TAG, "addSettingsButton failed", e);
+        for (int t : topTypes) {
+            lp.type = t;
+            try {
+                wm.addView(btn, lp);
+                // 归一化窗口坐标系，确保后续拖拽与保存的可见坐标一致
+                wm.updateViewLayout(btn, lp);
+                settingsButton = btn;
+                settingsButton.setAlpha(0f);
+                Log.i(TAG, "settingsButton added top type=" + t
+                        + " pos=(" + lp.x + "," + lp.y + ")");
+                return;
+            } catch (Exception e) {
+                Log.w(TAG, "settingsButton type=" + t + " failed: " + e.getMessage());
+            }
         }
+        Log.e(TAG, "addSettingsButton failed: no top window type available");
     }
 
     private Uri resolveVideoUri() {
