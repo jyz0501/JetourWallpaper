@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -97,6 +99,8 @@ public class MainActivity extends AppCompatActivity {
     };
 
     private SharedPreferences prefs;
+    private SoundPool uiSounds;
+    private int knockSoundId;
     private float density;
     private AudioAnalyzer analyzer;
     private Runnable pendingAudioStart;
@@ -189,6 +193,13 @@ public class MainActivity extends AppCompatActivity {
         // 悬浮流光服务常驻，应用主题时通过 flow_* 偏好热重载；
         // 悬浮视频窗口默认关闭（由 launcher 内嵌桥接渲染），不会重复显示。
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        AudioAttributes soundAttrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        uiSounds = new SoundPool.Builder().setMaxStreams(4)
+                .setAudioAttributes(soundAttrs).build();
+        knockSoundId = uiSounds.load(this, R.raw.knock, 1);
         density = getResources().getDisplayMetrics().density;
         runMigrations();
 
@@ -293,12 +304,33 @@ public class MainActivity extends AppCompatActivity {
         for (int id : ids) {
             railButtons.put(id, findViewById(id));
         }
-        railButtons.get(R.id.navGallery).setOnClickListener(v -> navigate(PAGE_GALLERY, ThemeStore.CATEGORY_ALL));
-        railButtons.get(R.id.navMine).setOnClickListener(v -> navigate(PAGE_MINE, ThemeStore.CATEGORY_ALL));
-        railButtons.get(R.id.navCatalog).setOnClickListener(v -> navigate(PAGE_CATALOG, ThemeStore.CATEGORY_MINE));
-        railButtons.get(R.id.navWorkbench).setOnClickListener(v -> navigate(PAGE_WORKBENCH, currentCategory));
-        findViewById(R.id.navOnline).setOnClickListener(
-                v -> Toast.makeText(this, "在线壁纸待上线…", Toast.LENGTH_SHORT).show());
+        railButtons.get(R.id.navGallery).setOnClickListener(v -> {
+            playKnock();
+            navigate(PAGE_GALLERY, ThemeStore.CATEGORY_ALL);
+        });
+        railButtons.get(R.id.navMine).setOnClickListener(v -> {
+            playKnock();
+            navigate(PAGE_MINE, ThemeStore.CATEGORY_ALL);
+        });
+        railButtons.get(R.id.navCatalog).setOnClickListener(v -> {
+            playKnock();
+            navigate(PAGE_CATALOG, ThemeStore.CATEGORY_MINE);
+        });
+        railButtons.get(R.id.navWorkbench).setOnClickListener(v -> {
+            playKnock();
+            navigate(PAGE_WORKBENCH, currentCategory);
+        });
+        findViewById(R.id.navOnline).setOnClickListener(v -> {
+            playKnock();
+            Toast.makeText(this, "在线壁纸待上线…", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    /** 底部菜单点击敲击音效。 */
+    private void playKnock() {
+        if (uiSounds != null && knockSoundId != 0) {
+            uiSounds.play(knockSoundId, 0.9f, 0.9f, 0, 0, 1f);
+        }
     }
 
     private View inflatePage(int layoutRes) {
@@ -1333,6 +1365,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (uiSounds != null) {
+            uiSounds.release();
+            uiSounds = null;
+        }
         if (analyzer != null) analyzer.stop();
     }
 
