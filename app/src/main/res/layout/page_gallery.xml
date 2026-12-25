@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.qianxian.JetourWallpaper.SwipeGalleryLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF0C0C0C">
+
+    <!-- 全屏主题背景 + 贴边流光 -->
+    <com.qianxian.JetourWallpaper.ThemePreviewView
+        android:id="@+id/galleryBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <com.qianxian.JetourWallpaper.AudioVisualizerView
+        android:id="@+id/galleryGlow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <!-- 中央大标题 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/galleryCounter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="01 / 08 · 推荐主题"
+            android:textColor="#FFB8C4D4"
+            android:textSize="13sp"
+            android:letterSpacing="0.25" />
+
+        <TextView
+            android:id="@+id/galleryTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="星云 Siri"
+            android:textColor="#FFFFFFFF"
+            android:textSize="44sp"
+            android:textStyle="bold"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="4"
+            android:shadowRadius="18" />
+
+        <TextView
+            android:id="@+id/galleryDesc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#FFD4DCE8"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- 左下信息卡 -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="380dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="26dp"
+        android:layout_marginBottom="26dp"
+        app:cardBackgroundColor="#B8101016"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="#26FFFFFF"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:id="@+id/galleryBadges"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:id="@+id/galleryDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="#FFD8D8E2"
+                android:textSize="12sp"
+                android:lineSpacingExtra="3dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/galleryApply"
+                    style="@style/Widget.Jetour.Button.Pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="22dp"
+                    android:paddingEnd="22dp"
+                    android:text="应用此主题" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/galleryTune"
+                    style="@style/Widget.Jetour.Button.Rounded"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="10dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:text="微调参数" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- 右下指示点与翻页 -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="30dp"
+        android:layout_marginBottom="32dp"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/galleryPrev"
+                style="@style/Widget.Jetour.Button.Rounded"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:text="‹" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/galleryNext"
+                style="@style/Widget.Jetour.Button.Rounded"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:text="›" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/galleryDots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal" />
+    </LinearLayout>
+</com.qianxian.JetourWallpaper.SwipeGalleryLayout>

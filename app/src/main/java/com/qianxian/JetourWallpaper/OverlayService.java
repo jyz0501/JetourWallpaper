@@ -50,7 +50,23 @@ public class OverlayService extends Service {
     private boolean flowAdded;
     private int usedType = -1;
 
-    private AudioAnalyzer audioAnalyzer;   
+    private AudioAnalyzer audioAnalyzer;
+    private SharedPreferences prefs;
+
+    /** 主题商城应用主题后写 flow_* 偏好，运行中的悬浮流光窗口据此实时热重载。 */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
+            (sp, key) -> {
+                if (key == null) return;
+                if ("flow_enabled".equals(key)) {
+                    if (sp.getBoolean("flow_enabled", true)) startFlowLight();
+                    else stopFlowLight();
+                    return;
+                }
+                if (key.startsWith("flow_") && flowView != null) {
+                    applyFlowPrefs(flowView);
+                    Log.i(TAG, "FlowLight reloaded on pref change: " + key);
+                }
+            };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poller = new Runnable() {
@@ -90,12 +106,17 @@ public class OverlayService extends Service {
         addOverlay();
         addSettingsButton();
         startLogcatWatcher();
+        prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         startFlowLight();
         handler.post(poller);
     }
 
     @Override
     public void onDestroy() {
+        if (prefs != null) {
+            prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        }
         handler.removeCallbacks(poller);
         stopLogcatWatcher();
         stopFlowLight();
@@ -107,72 +128,46 @@ public class OverlayService extends Service {
 
     
 
+    /** 流光层 z 序置顶：按系统窗口层级从高到低尝试，覆盖状态栏、导航栏与其他窗口。 */
     private void addFlowOverlay() {
         if (wm == null || flowAdded) return;
 
-        // 关键修复：复用视频已验证可用的窗口类型。视频优先尝试 TYPE_WALLPAPER(2013)，
-        // 该类型位于桌面 widget 之下，可避免遮挡；写死 TYPE_APPLICATION_OVERLAY(2038)
-        // 会永远盖在 widget 之上。视频被禁用时退而自行探测最底层可用类型。
-        int type = resolveOverlayType();
-
-        
         android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
         int screenW = dm.widthPixels;
         int screenH = dm.heightPixels;
 
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                screenW, screenH,
-                type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        lp.setTitle("JetourWallpaperFlowLight");
-
+        int[] topTypes = new int[] {
+                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        // 2010 最高层
+                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,      // 2006 状态栏/导航栏之上
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, // 2038 应用之上
+                2004                                              // TYPE_KEYGUARD 兜底
+        };
         FrameLayout container = new FrameLayout(this);
         container.setLayoutParams(new FrameLayout.LayoutParams(screenW, screenH));
-        try {
-            wm.addView(container, lp);
-            flowOverlayView = container;
-            flowAdded = true;
-            Log.i(TAG, "FlowOverlay added type=" + type + " (top-level)");
-        } catch (Exception e) {
-            Log.e(TAG, "addFlowOverlay failed", e);
-        }
-    }
-
-    /**
-     * 解析一个可成功 addView 的窗口类型，优先返回最底层（TYPE_WALLPAPER=2013），
-     * 使叠加层位于桌面 widget 之下而不遮挡。视频已 addView 成功时直接复用其类型；
-     * 视频被禁用时自行用 1x1 探针逐个尝试。
-     */
-    private int resolveOverlayType() {
-        if (usedType >= 0) return usedType;
-        int[] tryTypes = new int[] {2013, 2004, 2010, 2014, 2017, 2006, 2005, 2003, 2002, 2038};
-        for (int t : tryTypes) {
-            WindowManager.LayoutParams probe = new WindowManager.LayoutParams(
-                    1, 1, t,
+        for (int t : topTypes) {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    screenW, screenH,
+                    t,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
-            probe.gravity = Gravity.TOP | Gravity.START;
-            View v = new View(this);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.setTitle("JetourWallpaperFlowLight");
             try {
-                wm.addView(v, probe);
-                wm.removeViewImmediate(v);
-                Log.i(TAG, "probe overlay type=" + t + " OK");
-                return t;
+                wm.addView(container, lp);
+                flowOverlayView = container;
+                flowAdded = true;
+                Log.i(TAG, "FlowOverlay added top type=" + t);
+                return;
             } catch (Exception e) {
-                Log.w(TAG, "probe type=" + t + " failed: " + e.getMessage());
+                Log.w(TAG, "FlowOverlay type=" + t + " failed: " + e.getMessage());
             }
         }
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+        Log.e(TAG, "addFlowOverlay failed: no top window type available");
     }
 
     private void removeFlowOverlay() {
@@ -188,36 +183,23 @@ public class OverlayService extends Service {
     }
 
     private void startFlowLight() {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(this);
         boolean enabled = prefs.getBoolean("flow_enabled", true);
         if (!enabled || flowView != null) return;
 
-        
         addFlowOverlay();
         if (flowOverlayView == null) {
             Log.w(TAG, "startFlowLight skipped: flowOverlayView not available");
             return;
         }
 
-        float density = getResources().getDisplayMetrics().density;
-        int widthDp = prefs.getInt("flow_width_dp", 12);
-        int sensPct = prefs.getInt("flow_sensitivity", 50);
-        int brightPct = prefs.getInt("flow_brightness_pct", 100);
-        int speedPct = prefs.getInt("flow_speed_pct", 50);
-        int style = prefs.getInt("flow_style", AudioVisualizerView.STYLE_SPECTRUM);
-
         flowView = new AudioVisualizerView(this);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT);
         flowView.setLayoutParams(lp);
-        flowView.setEnabled2(true);
-        flowView.setFlowWidth(widthDp * density);
-        flowView.setSensitivity(0.5f + (sensPct / 100f) * 1.5f);
-        flowView.setBrightness(brightPct / 100f);
-        flowView.setFlowSpeed(speedPct / 100f);
-        flowView.setStyle(style);
-        
+        applyFlowPrefs(flowView);
+
         ((FrameLayout) flowOverlayView).addView(flowView);
 
         audioAnalyzer = AudioAnalyzer.get();
@@ -225,10 +207,44 @@ public class OverlayService extends Service {
             if (flowView != null) flowView.onFrame(frame);
         });
         audioAnalyzer.start(this);
-        Log.i(TAG, "FlowLight started style=" + style
+        Log.i(TAG, "FlowLight started (top-level window)");
+    }
+
+    /** 将当前全部流光偏好一次性应用到悬浮窗口，启动与偏好变更共用。 */
+    private void applyFlowPrefs(AudioVisualizerView view) {
+        if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        float density = getResources().getDisplayMetrics().density;
+        int widthDp = prefs.getInt("flow_width_dp", 12);
+        int sensPct = prefs.getInt("flow_sensitivity", 50);
+        int brightPct = prefs.getInt("flow_brightness_pct", 100);
+        int speedPct = prefs.getInt("flow_speed_pct", 50);
+        int style = prefs.getBoolean("flow_style_default_migrated", false)
+                ? prefs.getInt("flow_style", AudioVisualizerView.STYLE_DEFAULT)
+                : AudioVisualizerView.STYLE_DEFAULT;
+        if (style < 0 || style >= AudioVisualizerView.STYLE_COUNT) {
+            style = AudioVisualizerView.STYLE_DEFAULT;
+        }
+        boolean shimmerEnabled = prefs.getBoolean("flow_shimmer_enabled", false);
+        if (!prefs.getBoolean("flow_shimmer_extracted_migrated", false)) {
+            if (style == AudioVisualizerView.STYLE_SHIMMER) {
+                style = AudioVisualizerView.STYLE_FLOWING;
+                shimmerEnabled = true;
+            }
+            prefs.edit().putInt("flow_style", style)
+                    .putBoolean("flow_shimmer_enabled", shimmerEnabled)
+                    .putBoolean("flow_shimmer_extracted_migrated", true).apply();
+        }
+
+        view.setEnabled2(true);
+        view.setFlowWidth(widthDp * density);
+        view.setSensitivity(0.5f + (sensPct / 100f) * 1.5f);
+        view.setBrightness(brightPct / 100f);
+        view.setFlowSpeed(speedPct / 100f);
+        view.setStyle(style);
+        view.setShimmerEnabled(shimmerEnabled);
+        Log.i(TAG, "FlowLight applied style=" + style + " shimmer=" + shimmerEnabled
                 + " widthDp=" + widthDp + " sensPct=" + sensPct
-                + " brightPct=" + brightPct
-                + " (top-level window)");
+                + " brightPct=" + brightPct + " speedPct=" + speedPct);
     }
 
     private void stopFlowLight() {
@@ -393,11 +409,12 @@ public class OverlayService extends Service {
             return;
         }
 
-        // 视频壁纸总开关：关掉后不创建视频窗口、不解码，只保留流光灯
-        boolean videoEnabled = PreferenceManager.getDefaultSharedPreferences(this)
-                .getBoolean("video_enabled", true);
-        if (!videoEnabled) {
-            Log.i(TAG, "video disabled by user, skip video overlay");
+        // 桌面视频由 launcher 按统一配置渲染（含桌面 widget），叠加层视频默认关闭，
+        // 仅在显式打开 overlay_video_enabled 时才创建独立视频叠加窗口（会盖住 widget）。
+        boolean overlayVideoEnabled = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean("overlay_video_enabled", false);
+        if (!overlayVideoEnabled) {
+            Log.i(TAG, "overlay video disabled (launcher renders video), flow light only");
             return;
         }
 
@@ -540,24 +557,19 @@ public class OverlayService extends Service {
 
     private Uri resolveVideoUri() {
         String path = VideoSource.currentPath(this);
-        if (VideoSource.BUILTIN_PATH.equals(path)) {
-            String p = "android.resource://" + getPackageName() + "/" + R.raw.su7;
-            return Uri.parse(p);
-        }
-        File f = new File(path);
-        if (f.exists()) {
-            return Uri.fromFile(f);
-        }
-        Log.w(TAG, "Video not found, fallback to builtin: " + path);
-        String p = "android.resource://" + getPackageName() + "/" + R.raw.su7;
-        return Uri.parse(p);
+        File f = path == null || path.isEmpty() ? null : new File(path);
+        if (f != null && f.isFile()) return Uri.fromFile(f);
+        Log.w(TAG, "No local video available: " + path);
+        return null;
     }
 
     private void startPlayback(Surface surface) {
         try {
+            Uri uri = resolveVideoUri();
+            if (uri == null) return;
             stopPlayback();
             player = new MediaPlayer();
-            player.setDataSource(this, resolveVideoUri());
+            player.setDataSource(this, uri);
             player.setSurface(surface);
             player.setLooping(true);
             player.setVideoScalingMode(

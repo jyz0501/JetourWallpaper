@@ -67,6 +67,7 @@ apksigner sign --ks sign/selfsign.jks --ks-pass pass:android --ks-key-alias jeto
 
 ```
 app/src/main/java/com/qianxian/JetourWallpaper/   源码
-app/src/main/res/raw/su7.mp4                       内置示例视频
+app/src/main/res/raw/su7.mp4                       内置圣诞主题视频（1920x1080/30fps）
+app/src/main/res/drawable-nodpi/builtin_theme_thumb.jpg  内置视频首帧缩略图（主题预览）
 sign/                                             本地签名密钥（不入库）
 ```

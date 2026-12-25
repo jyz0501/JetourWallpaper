@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.JetourWallpaper" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">#FF0C0C0C</item>
+        <item name="android:colorBackground">#FF0C0C0C</item>
+
+        <item name="colorPrimary">#FFE4E8F0</item>
+        <item name="colorOnPrimary">#FF0C0C0C</item>
+        <item name="colorPrimaryContainer">#FF2A303A</item>
+        <item name="colorOnPrimaryContainer">#FFFFFFFF</item>
+        <item name="colorSecondary">#FF94A3B8</item>
+        <item name="colorOnSecondary">#FF0C0C0C</item>
+        <item name="colorSecondaryContainer">#FF252C36</item>
+        <item name="colorOnSecondaryContainer">#FFFFFFFF</item>
+        <item name="colorSurface">#FF1A1A1E</item>
+        <item name="colorSurfaceVariant">#FF26262C</item>
+        <item name="colorOnSurface">#FFFFFFFF</item>
+        <item name="colorOnSurfaceVariant">#FFB3B3BD</item>
+        <item name="colorOutline">#33FFFFFF</item>
+    </style>
+
+    <!-- Material3 形状：圆角（次要按钮）与椭圆（主要按钮） -->
+    <style name="ShapeAppearance.Jetour.Rounded" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Jetour.Pill" parent="ShapeAppearance.Material3.Corner.Full" />
+
+    <!-- Material3 圆角按钮：次要操作、卡片按钮、选择项 -->
+    <style name="Widget.Jetour.Button.Rounded" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="backgroundTint">@color/style_chip_bg</item>
+        <item name="android:textColor">@color/style_chip_text</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Rounded</item>
+    </style>
+
+    <!-- Material3 椭圆按钮：主要操作 -->
+    <style name="Widget.Jetour.Button.Pill" parent="Widget.Material3.Button">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Pill</item>
+    </style>
+
+    <style name="Widget.Jetour.RailButton" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#FFC0C0CE</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Rounded</item>
+    </style>
+
+    <style name="Widget" />
+    <style name="Widget.Jetour" />
+
+    <style name="Widget.Jetour.DockItem">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#FF9A9AA8</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="Widget.Jetour.DockItemActive" parent="Widget.Jetour.DockItem">
+        <item name="android:textColor">#FFE4E8F0</item>
+    </style>
+
+</resources>

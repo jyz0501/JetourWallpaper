@@ -1,60 +1,175 @@
 package com.qianxian.JetourWallpaper;
 
 import android.Manifest;
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.os.Environment;
 import android.preference.PreferenceManager;
+import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.ListView;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
-import android.widget.SeekBar;
-import android.widget.Spinner;
-import android.widget.Switch;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
+
 import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * 设置 + 开关 Activity。
- *   - 视频源列表（内置 + /sdcard/Movies）
+ * 主题商城主界面：
+ *   - 共享多分类 Rail + 4 页容器（推荐画廊 / 分类浏览 / 混搭工作台 / 我的主题）
+ *   - 保留视频源浏览、流光参数、启停悬浮服务与运行时权限申请能力
  */
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
+
+    private static final int PAGE_GALLERY = 0;
+    private static final int PAGE_CATALOG = 1;
+    private static final int PAGE_WORKBENCH = 2;
+    private static final int PAGE_MINE = 3;
 
     private static final String PREF_FLOW_ENABLED = "flow_enabled";
     private static final String PREF_FLOW_WIDTH = "flow_width_dp";
     private static final String PREF_FLOW_SENSITIVITY = "flow_sensitivity";
     private static final String PREF_FLOW_STYLE = "flow_style";
+    private static final String PREF_SHIMMER_ENABLED = "flow_shimmer_enabled";
+    private static final String PREF_SHIMMER_MIGRATED = "flow_shimmer_extracted_migrated";
     private static final String PREF_FLOW_BRIGHTNESS = "flow_brightness_pct";
     private static final String PREF_FLOW_SPEED = "flow_speed_pct";
     private static final String PREF_VIDEO_ENABLED = "video_enabled";
 
     private static final int REQ_AUDIO_PERM = 1001;
 
-    private Spinner spinnerVideo;
-    private List<VideoSource.Item> videoItems;
-    private AudioVisualizerView visualizer;
+    private static final String[] STYLE_NAMES = {
+            "音乐律动", "彩虹流动", "单色呼吸", "双色彩带", "极光", "霓虹", "赛博",
+            "流光", "泛光", "Siri 流光", "Gemini 流光"
+    };
+    private static final int[] STYLE_VALUES = {
+            AudioVisualizerView.STYLE_SPECTRUM,
+            AudioVisualizerView.STYLE_RAINBOW,
+            AudioVisualizerView.STYLE_SINGLE,
+            AudioVisualizerView.STYLE_DUAL,
+            AudioVisualizerView.STYLE_AURORA,
+            AudioVisualizerView.STYLE_NEON,
+            AudioVisualizerView.STYLE_CYBER,
+            AudioVisualizerView.STYLE_FLOWING,
+            AudioVisualizerView.STYLE_BLOOM,
+            AudioVisualizerView.STYLE_SIRI_GLOW,
+            AudioVisualizerView.STYLE_GEMINI_GLOW
+    };
+    private static final String[] GALLERY_CAT_LABELS = {
+            "全屏画廊", "视频", "流光", "Siri / Gemini", "扫光", "我的主题"
+    };
+
+    private SharedPreferences prefs;
+    private float density;
     private AudioAnalyzer analyzer;
     private Runnable pendingAudioStart;
+    private final List<AudioVisualizerView> visualizers = new ArrayList<>();
+
+    // 外壳
+    private FrameLayout pageContainer;
+    private final Map<Integer, MaterialButton> railButtons = new HashMap<>();
+    private final View[] pages = new View[4];
+    private int currentPage = PAGE_GALLERY;
+    private String currentCategory = ThemeStore.CATEGORY_ALL;
+
+    // 共享状态
+    private boolean videoEnabled = true;
+    private boolean flowEnabled = true;
+    private ThemeItem applied;
+    private ThemeItem draft;
+    private List<VideoSource.Item> videoItems = new ArrayList<>();
+    private String chosenVideoPath = "";
+    private boolean syncingWorkbench = false;
+
+    // 页 1：画廊
+    private ThemePreviewView galleryBg;
+    private AudioVisualizerView galleryGlow;
+    private TextView galleryCounter;
+    private TextView galleryTitle;
+    private TextView galleryDesc;
+    private LinearLayout galleryBadges;
+    private TextView galleryDetail;
+    private MaterialButton galleryApply;
+    private LinearLayout galleryDots;
+    private List<ThemeItem> galleryItems = new ArrayList<>();
+    private int galleryIndex = 0;
+
+    // 页 2：分类浏览
+    private RecyclerView catalogList;
+    private ThemePreviewView catalogPreview;
+    private AudioVisualizerView catalogGlow;
+    private TextView catalogTitle;
+    private TextView catalogSub;
+    private TextView catalogPreviewName;
+    private TextView catalogPreviewDesc;
+    private List<ThemeItem> catalogItems = new ArrayList<>();
+    private ThemeItem catalogSelected;
+    private final CatalogAdapter catalogAdapter = new CatalogAdapter();
+
+    // 页 3：混搭工作台（单屏滚动）
+    private ScrollView wbScroll;
+    private MaterialButton wbBrowse;
+    private RecyclerView wbVideoList;
+    private RecyclerView wbStyleList;
+    private final WorkbenchVideoAdapter wbVideoAdapter = new WorkbenchVideoAdapter();
+    private final WorkbenchStyleAdapter wbStyleAdapter = new WorkbenchStyleAdapter();
+    private MaterialSwitch wbShimmer;
+    private MaterialSwitch wbFlowEnabled;
+    private MaterialSwitch wbVideoEnabled;
+    private Slider wbWidth;
+    private Slider wbSpeed;
+    private Slider wbSens;
+    private Slider wbBright;
+    private TextView wbWidthVal;
+    private TextView wbSpeedVal;
+    private TextView wbSensVal;
+    private TextView wbBrightVal;
+    private ThemePreviewView wbPreview;
+    private AudioVisualizerView wbGlow;
+
+    // 页 4：我的主题
+    private RecyclerView mineGrid;
+    private ThemePreviewView mineCurrentPreview;
+    private TextView mineCurrentName;
+    private TextView mineCurrentInfo;
+    private List<ThemeItem> mineItems = new ArrayList<>();
+    private final MineAdapter mineAdapter = new MineAdapter();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -68,364 +183,1082 @@ public class MainActivity extends Activity {
 
         setContentView(R.layout.activity_main);
 
-        
-        stopService(new Intent(this, OverlayService.class));
+        // 悬浮流光服务常驻，应用主题时通过 flow_* 偏好热重载；
+        // 悬浮视频窗口默认关闭（由 launcher 内嵌桥接渲染），不会重复显示。
+        prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        density = getResources().getDisplayMetrics().density;
+        runMigrations();
 
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        float density = dm.density;
-
-        
-        spinnerVideo = findViewById(R.id.spinnerVideo);
+        flowEnabled = prefs.getBoolean(PREF_FLOW_ENABLED, true);
+        boolean cfgExists = new File(WallpaperConfig.CONFIG_PATH).exists();
+        WallpaperConfig.State cfg = WallpaperConfig.read();
+        videoEnabled = cfgExists ? cfg.enabled : prefs.getBoolean(PREF_VIDEO_ENABLED, true);
+        chosenVideoPath = cfgExists
+                ? WallpaperConfig.fromConfigPath(cfg.videoPath, this)
+                : VideoSource.currentPath(this);
+        if (cfgExists && WallpaperConfig.LEGACY_BUILTIN_VIDEO.equals(cfg.videoPath)) {
+            WallpaperConfig.write(videoEnabled,
+                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
+        }
+        VideoSource.setCurrent(this, chosenVideoPath);
         videoItems = VideoSource.list(this);
-        String currentPath = VideoSource.currentPath(this);
+        ensureVideoItem(chosenVideoPath);
 
-        
-        boolean foundCurrent = false;
-        for (VideoSource.Item it : videoItems) {
-            if (it.path.equals(currentPath)) { foundCurrent = true; break; }
+        applied = ThemeStore.current(this);
+        draft = applied.copy();
+        draft.id = "";
+        draft.name = "我的混搭";
+        draft.applied = false;
+
+        if (!cfgExists) {
+            WallpaperConfig.write(videoEnabled,
+                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
         }
-        if (!foundCurrent && !VideoSource.BUILTIN_PATH.equals(currentPath)) {
-            File cf = new File(currentPath);
-            if (cf.exists()) {
-                videoItems.add(new VideoSource.Item(cf.getName(), currentPath, false));
+
+        initShell();
+        initGallery();
+        initCatalog();
+        initWorkbench();
+        initMine();
+        navigate(PAGE_GALLERY, ThemeStore.CATEGORY_ALL);
+
+        analyzer = AudioAnalyzer.get();
+        analyzer.setListener(frame -> {
+            for (AudioVisualizerView v : visualizers) {
+                v.onFrame(frame);
             }
-        }
-
-        List<String> videoNames = new ArrayList<>();
-        int currentIdx = 0;
-        for (int i = 0; i < videoItems.size(); i++) {
-            VideoSource.Item it = videoItems.get(i);
-            videoNames.add(it.name);
-            if (it.path.equals(currentPath)) currentIdx = i;
-        }
-        ArrayAdapter<String> videoAdapter = new ArrayAdapter<>(
-                this, R.layout.spinner_item, videoNames);
-        videoAdapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-        spinnerVideo.setAdapter(videoAdapter);
-        spinnerVideo.setSelection(currentIdx);
-
-        
-        Button btnBrowse = findViewById(R.id.btnBrowse);
-        btnBrowse.setOnClickListener(v -> showFileBrowser());
-
-        
-        Switch swVideo = findViewById(R.id.swVideo);
-        boolean videoEnabled = prefs.getBoolean(PREF_VIDEO_ENABLED, true);
-        swVideo.setChecked(videoEnabled);
-        applyVideoEnabled(videoEnabled);
-        swVideo.setOnCheckedChangeListener((button, checked) -> {
-            prefs.edit().putBoolean(PREF_VIDEO_ENABLED, checked).apply();
-            applyVideoEnabled(checked);
-            Toast.makeText(this, checked ? "视频壁纸：开" : "视频壁纸：关（仅保留流光灯）",
-                    Toast.LENGTH_SHORT).show();
         });
+        ensurePermissionsThen(() -> analyzer.start(this));
+        pauseDesktopEffects();
+    }
 
-        
-        visualizer = findViewById(R.id.visualizer);
-        Switch swFlow = findViewById(R.id.swFlow);
-        SeekBar sbWidth = findViewById(R.id.sbWidth);
-        TextView tvWidth = findViewById(R.id.tvWidth);
-        SeekBar sbSens = findViewById(R.id.sbSens);
-        TextView tvSens = findViewById(R.id.tvSens);
-        SeekBar sbBright = findViewById(R.id.sbBright);
-        TextView tvBright = findViewById(R.id.tvBright);
-        SeekBar sbSpeed = findViewById(R.id.sbSpeed);
-        TextView tvSpeed = findViewById(R.id.tvSpeed);
+    /** 进入设置后台：临时停止桌面视频与悬浮流光，后台设置项与实时预览仍可操作。 */
+    private void pauseDesktopEffects() {
+        stopService(new Intent(this, OverlayService.class));
+        WallpaperConfig.write(false, WallpaperConfig.toConfigPath(chosenVideoPath),
+                WallpaperConfig.DEFAULT_PAGE);
+    }
 
-        boolean flowEnabled = prefs.getBoolean(PREF_FLOW_ENABLED, true);
+    /** 离开设置后台：按当前开关状态恢复桌面视频与悬浮流光。 */
+    private void resumeDesktopEffects() {
+        WallpaperConfig.State cfg = WallpaperConfig.read();
+        if (videoEnabled && !cfg.enabled) {
+            WallpaperConfig.write(true, WallpaperConfig.toConfigPath(chosenVideoPath),
+                    WallpaperConfig.DEFAULT_PAGE);
+        }
+        if (flowEnabled) startService(new Intent(this, OverlayService.class));
+    }
+
+    private void runMigrations() {
+        int flowStyle = prefs.getInt(PREF_FLOW_STYLE, AudioVisualizerView.STYLE_DEFAULT);
         int widthDp = prefs.getInt(PREF_FLOW_WIDTH, 12);
-        int sensPct = prefs.getInt(PREF_FLOW_SENSITIVITY, 50);
-        int brightPct = prefs.getInt(PREF_FLOW_BRIGHTNESS, 100);
-        int speedPct = prefs.getInt(PREF_FLOW_SPEED, 50);
-        int flowStyle = prefs.getInt(PREF_FLOW_STYLE, AudioVisualizerView.STYLE_SPECTRUM);
-
-        swFlow.setChecked(flowEnabled);
-        sbWidth.setProgress(widthDp);
-        tvWidth.setText(widthDp + "dp");
-        sbSens.setProgress(sensPct);
-        tvSens.setText(sensPct + "%");
-        sbBright.setProgress(brightPct);
-        tvBright.setText(brightPct + "%");
-        sbSpeed.setProgress(speedPct);
-        tvSpeed.setText(formatSpeed(speedPct));
-
-        visualizer.setEnabled2(flowEnabled);
-        visualizer.setFlowWidth(widthDp * density);
-        
-        visualizer.setSensitivity(0.5f + (sensPct / 100f) * 1.5f);
-        
-        visualizer.setBrightness(brightPct / 100f);
-        visualizer.setFlowSpeed(speedPct / 100f);
-        visualizer.setStyle(flowStyle);
-
-        
-        RadioGroup styleGroup = findViewById(R.id.styleGroup);
-        float d = density;
-        String[] styleNames = {
-                "音乐律动", "彩虹流动", "单色呼吸",
-                "双色彩带", "极光", "霓虹", "赛博", "流光", "泛光"
-        };
-        int[] styleValues = {
-                AudioVisualizerView.STYLE_SPECTRUM,
-                AudioVisualizerView.STYLE_RAINBOW,
-                AudioVisualizerView.STYLE_SINGLE,
-                AudioVisualizerView.STYLE_DUAL,
-                AudioVisualizerView.STYLE_AURORA,
-                AudioVisualizerView.STYLE_NEON,
-                AudioVisualizerView.STYLE_CYBER,
-                AudioVisualizerView.STYLE_FLOWING,
-                AudioVisualizerView.STYLE_BLOOM
-        };
-
-        if (flowStyle < 0 || flowStyle >= AudioVisualizerView.STYLE_COUNT) {
-            flowStyle = AudioVisualizerView.STYLE_SPECTRUM;
+        boolean shimmerEnabled = prefs.getBoolean(PREF_SHIMMER_ENABLED, false);
+        if (!prefs.contains("flow_style_default_migrated")) {
+            flowStyle = AudioVisualizerView.STYLE_DEFAULT;
+            prefs.edit().putInt(PREF_FLOW_STYLE, flowStyle)
+                    .putBoolean("flow_style_default_migrated", true).apply();
         }
-        for (int i = 0; i < styleNames.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setText(styleNames[i]);
-            rb.setTextColor(0xFFFFFFFF);
-            rb.setPadding((int) (6 * d), (int) (2 * d), (int) (6 * d), (int) (2 * d));
-            rb.setTextSize(13);
-            rb.setTag(styleValues[i]);
-            RadioGroup.LayoutParams lp = new RadioGroup.LayoutParams(
-                    RadioGroup.LayoutParams.WRAP_CONTENT,
-                    RadioGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) lp.leftMargin = (int) (4 * d);
-            styleGroup.addView(rb, lp);
-            if (styleValues[i] == flowStyle) styleGroup.check(rb.getId());
+        if (!prefs.contains("edge_glow_width_migrated")) {
+            widthDp = 12;
+            prefs.edit().putInt(PREF_FLOW_WIDTH, widthDp)
+                    .putBoolean("edge_glow_width_migrated", true).apply();
         }
-        if (styleGroup.getCheckedRadioButtonId() == View.NO_ID && styleGroup.getChildCount() > 0) {
-            styleGroup.check(styleGroup.getChildAt(0).getId());
-        }
-        styleGroup.setOnCheckedChangeListener((g, checkedId) -> {
-            View rb = g.findViewById(checkedId);
-            if (rb == null) return;
-            Object tag = rb.getTag();
-            if (tag instanceof Integer) {
-                int s = (Integer) tag;
-                prefs.edit().putInt(PREF_FLOW_STYLE, s).apply();
-                visualizer.setStyle(s);
+        if (!prefs.contains(PREF_SHIMMER_MIGRATED)) {
+            if (flowStyle == AudioVisualizerView.STYLE_SHIMMER) {
+                flowStyle = AudioVisualizerView.STYLE_FLOWING;
+                shimmerEnabled = true;
             }
+            prefs.edit().putInt(PREF_FLOW_STYLE, flowStyle)
+                    .putBoolean(PREF_SHIMMER_ENABLED, shimmerEnabled)
+                    .putBoolean(PREF_SHIMMER_MIGRATED, true).apply();
+        }
+    }
+
+    // ==================== 外壳与导航 ====================
+
+    private void initShell() {
+        pageContainer = findViewById(R.id.pageContainer);
+
+        int[] ids = {
+                R.id.navGallery, R.id.navMine, R.id.navCatalog, R.id.navWorkbench
+        };
+        for (int id : ids) {
+            railButtons.put(id, findViewById(id));
+        }
+        railButtons.get(R.id.navGallery).setOnClickListener(v -> navigate(PAGE_GALLERY, ThemeStore.CATEGORY_ALL));
+        railButtons.get(R.id.navMine).setOnClickListener(v -> navigate(PAGE_MINE, ThemeStore.CATEGORY_ALL));
+        railButtons.get(R.id.navCatalog).setOnClickListener(v -> navigate(PAGE_CATALOG, ThemeStore.CATEGORY_MINE));
+        railButtons.get(R.id.navWorkbench).setOnClickListener(v -> navigate(PAGE_WORKBENCH, currentCategory));
+        findViewById(R.id.navOnline).setOnClickListener(
+                v -> Toast.makeText(this, "在线壁纸待上线…", Toast.LENGTH_SHORT).show());
+    }
+
+    private View inflatePage(int layoutRes) {
+        View page = LayoutInflater.from(this).inflate(layoutRes, pageContainer, false);
+        page.setVisibility(View.GONE);
+        pageContainer.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return page;
+    }
+
+    private void navigate(int page, String category) {
+        currentPage = page;
+        currentCategory = category == null ? ThemeStore.CATEGORY_ALL : category;
+        for (int i = 0; i < pages.length; i++) {
+            if (pages[i] != null) pages[i].setVisibility(i == page ? View.VISIBLE : View.GONE);
+        }
+        int navId = navIdFor(currentPage, currentCategory);
+        for (Map.Entry<Integer, MaterialButton> e : railButtons.entrySet()) {
+            styleChip(e.getValue(), e.getKey() == navId);
+        }
+        if (page == PAGE_GALLERY) {
+            refreshGallery();
+        } else if (page == PAGE_CATALOG) {
+            refreshCatalog();
+        } else if (page == PAGE_WORKBENCH) {
+            syncWorkbenchControls();
+            updateWorkbenchPreview();
+            if (wbScroll != null) wbScroll.scrollTo(0, 0);
+        } else if (page == PAGE_MINE) {
+            refreshMine();
+        }
+    }
+
+    private static int navIdFor(int page, String category) {
+        if (page == PAGE_CATALOG) return R.id.navCatalog;
+        if (page == PAGE_WORKBENCH) return R.id.navWorkbench;
+        if (page == PAGE_MINE) return R.id.navMine;
+        return R.id.navGallery;
+    }
+
+    private static String categoryName(String category) {
+        for (int i = 0; i < ThemeStore.CATEGORIES.length; i++) {
+            if (ThemeStore.CATEGORIES[i].equals(category)) {
+                return GALLERY_CAT_LABELS[i].replace("全屏画廊", "推荐画廊");
+            }
+        }
+        return "推荐画廊";
+    }
+
+    // ==================== 页 1：全屏沉浸画廊 ====================
+
+    private void initGallery() {
+        pages[PAGE_GALLERY] = inflatePage(R.layout.page_gallery);
+        galleryBg = findViewById(R.id.galleryBg);
+        galleryGlow = findViewById(R.id.galleryGlow);
+        galleryCounter = findViewById(R.id.galleryCounter);
+        galleryTitle = findViewById(R.id.galleryTitle);
+        galleryDesc = findViewById(R.id.galleryDesc);
+        galleryBadges = findViewById(R.id.galleryBadges);
+        galleryDetail = findViewById(R.id.galleryDetail);
+        galleryApply = findViewById(R.id.galleryApply);
+        galleryDots = findViewById(R.id.galleryDots);
+        registerVisualizer(galleryGlow);
+
+        findViewById(R.id.galleryPrev).setOnClickListener(v -> stepGallery(-1));
+        findViewById(R.id.galleryNext).setOnClickListener(v -> stepGallery(1));
+        galleryApply.setOnClickListener(v -> {
+            ThemeItem t = currentGalleryItem();
+            if (t != null) applyTheme(t);
+        });
+        findViewById(R.id.galleryTune).setOnClickListener(v -> {
+            ThemeItem t = currentGalleryItem();
+            if (t == null) return;
+            draft = t.copy();
+            draft.applied = false;
+            navigate(PAGE_WORKBENCH, currentCategory);
         });
 
-        swFlow.setOnCheckedChangeListener((button, checked) -> {
+        ((SwipeGalleryLayout) pages[PAGE_GALLERY]).setSwipeCallbacks(
+                () -> {
+                    if (currentPage == PAGE_GALLERY) stepGallery(1);
+                },
+                () -> {
+                    if (currentPage == PAGE_GALLERY) stepGallery(-1);
+                });
+    }
+
+    private ThemeItem currentGalleryItem() {
+        return galleryIndex >= 0 && galleryIndex < galleryItems.size()
+                ? galleryItems.get(galleryIndex) : null;
+    }
+
+    private void stepGallery(int delta) {
+        if (galleryItems.isEmpty()) return;
+        galleryIndex = (galleryIndex + delta + galleryItems.size()) % galleryItems.size();
+        renderGallery();
+    }
+
+    private void refreshGallery() {
+        galleryItems = ThemeStore.byCategory(this, currentCategory);
+        if (galleryItems.isEmpty()) galleryItems = ThemeStore.builtin(this);
+        if (galleryIndex >= galleryItems.size()) galleryIndex = 0;
+        renderGallery();
+    }
+
+    private void renderGallery() {
+        ThemeItem t = currentGalleryItem();
+        if (t == null) return;
+        galleryBg.setTheme(t);
+        configureVisualizer(galleryGlow, t);
+        galleryCounter.setText(pad2(galleryIndex + 1) + " / " + pad2(galleryItems.size())
+                + " · " + categoryName(currentCategory));
+        galleryTitle.setText(t.name);
+        galleryDesc.setText(t.desc);
+
+        galleryBadges.removeAllViews();
+        addBadge(galleryBadges, isApplied(t) ? "当前生效" : (t.builtin ? "内置" : "自建"), true);
+        addBadge(galleryBadges, "视频 + 流光", false);
+        addBadge(galleryBadges, "向内 " + t.widthDp + "dp", false);
+        if (t.shimmerEnabled) addBadge(galleryBadges, "叠加扫光", true);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("视频：").append(videoLabel(t.videoPath)).append("\n");
+        sb.append("样式：").append(styleName(t.style))
+                .append(" · 速度 ").append(formatSpeed(t.speedPct))
+                .append(" · 灵敏度 ").append(t.sensPct).append("%")
+                .append(" · 亮度 ").append(t.brightPct).append("%");
+        galleryDetail.setText(sb.toString());
+        galleryApply.setText(isApplied(t) ? "已应用 · 重新应用" : "应用此主题");
+
+        galleryDots.removeAllViews();
+        int dot = (int) (8 * density);
+        int activeDot = (int) (28 * density);
+        int dotGap = (int) (8 * density);
+        for (int i = 0; i < galleryItems.size(); i++) {
+            View v = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    i == galleryIndex ? activeDot : dot, dot);
+            if (i > 0) lp.setMarginStart(dotGap);
+            v.setBackgroundColor(i == galleryIndex ? 0xFFE4E8F0 : 0x59FFFFFF);
+            galleryDots.addView(v, lp);
+        }
+    }
+
+    // ==================== 页 2：分类浏览 ====================
+
+    private void initCatalog() {
+        pages[PAGE_CATALOG] = inflatePage(R.layout.page_catalog);
+        catalogList = findViewById(R.id.catalogList);
+        catalogPreview = findViewById(R.id.catalogPreview);
+        catalogGlow = findViewById(R.id.catalogGlow);
+        catalogTitle = findViewById(R.id.catalogTitle);
+        catalogSub = findViewById(R.id.catalogSub);
+        catalogPreviewName = findViewById(R.id.catalogPreviewName);
+        catalogPreviewDesc = findViewById(R.id.catalogPreviewDesc);
+        registerVisualizer(catalogGlow);
+
+        catalogList.setLayoutManager(new LinearLayoutManager(this));
+        int vGap = (int) (10 * density);
+        catalogList.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(Rect outRect, View view, RecyclerView parent,
+                                       RecyclerView.State state) {
+                outRect.set(0, vGap, 0, vGap);
+            }
+        });
+        catalogList.setAdapter(catalogAdapter);
+        findViewById(R.id.catalogToGallery).setOnClickListener(v ->
+                navigate(PAGE_GALLERY, currentCategory));
+        findViewById(R.id.catalogApply).setOnClickListener(v -> {
+            if (catalogSelected != null) applyTheme(catalogSelected);
+        });
+    }
+
+    private void refreshCatalog() {
+        catalogItems = ThemeStore.byCategory(this, currentCategory);
+        String name = categoryName(currentCategory);
+        catalogTitle.setText(name);
+        catalogSub.setText("动态视频 + 贴边流光组合 · 共 " + catalogItems.size() + " 款");
+        ThemeItem keep = catalogSelected;
+        catalogSelected = null;
+        if (keep != null) {
+            for (ThemeItem t : catalogItems) {
+                if (t.id.equals(keep.id)) { catalogSelected = t; break; }
+            }
+        }
+        if (catalogSelected == null && !catalogItems.isEmpty()) {
+            catalogSelected = catalogItems.get(0);
+        }
+        catalogAdapter.notifyDataSetChanged();
+        selectCatalog(catalogSelected);
+    }
+
+    private void selectCatalog(ThemeItem t) {
+        catalogSelected = t;
+        if (t == null) return;
+        catalogPreview.setTheme(t);
+        configureVisualizer(catalogGlow, t);
+        catalogPreviewName.setText(t.name);
+        catalogPreviewDesc.setText("内含：1 段视频 + 1 套流光 · 向内 " + t.widthDp + "dp");
+        catalogAdapter.notifyDataSetChanged();
+    }
+
+    private final class CatalogAdapter extends RecyclerView.Adapter<CatalogAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final MaterialCardView card;
+            final ThemePreviewView thumb;
+            final TextView name;
+            final TextView desc;
+            final TextView badge;
+            final MaterialButton apply;
+            VH(View v) {
+                super(v);
+                card = (MaterialCardView) v;
+                thumb = v.findViewById(R.id.itemThumb);
+                name = v.findViewById(R.id.itemName);
+                desc = v.findViewById(R.id.itemDesc);
+                badge = v.findViewById(R.id.itemBadge);
+                apply = v.findViewById(R.id.itemApply);
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            return new VH(LayoutInflater.from(MainActivity.this)
+                    .inflate(R.layout.item_theme, parent, false));
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            ThemeItem t = catalogItems.get(pos);
+            boolean selected = catalogSelected != null && t.id.equals(catalogSelected.id);
+            h.thumb.setTheme(t);
+            h.name.setText(t.name);
+            h.desc.setText(videoLabel(t.videoPath) + " + " + styleName(t.style)
+                    + " · " + t.widthDp + "dp");
+            h.badge.setText(isApplied(t) ? "已应用" : (t.builtin ? "内置主题" : "我的主题"));
+            h.card.setCardBackgroundColor(selected ? 0xFF222730 : 0xFF1A1A1E);
+            styleChip(h.apply, selected);
+            h.itemView.setOnClickListener(v -> selectCatalog(t));
+            h.apply.setOnClickListener(v -> applyTheme(t));
+        }
+
+        @Override public int getItemCount() { return catalogItems.size(); }
+    }
+
+    // ==================== 页 3：混搭工作台 ====================
+
+    private void initWorkbench() {
+        pages[PAGE_WORKBENCH] = inflatePage(R.layout.page_workbench);
+        wbScroll = findViewById(R.id.wbScroll);
+        wbBrowse = findViewById(R.id.wbBrowse);
+        wbVideoList = findViewById(R.id.wbVideoList);
+        wbStyleList = findViewById(R.id.wbStyleList);
+        wbShimmer = findViewById(R.id.wbShimmer);
+        wbFlowEnabled = findViewById(R.id.wbFlowEnabled);
+        wbVideoEnabled = findViewById(R.id.wbVideoEnabled);
+        wbWidth = findViewById(R.id.wbWidth);
+        wbSpeed = findViewById(R.id.wbSpeed);
+        wbSens = findViewById(R.id.wbSens);
+        wbBright = findViewById(R.id.wbBright);
+        wbWidthVal = findViewById(R.id.wbWidthVal);
+        wbSpeedVal = findViewById(R.id.wbSpeedVal);
+        wbSensVal = findViewById(R.id.wbSensVal);
+        wbBrightVal = findViewById(R.id.wbBrightVal);
+        wbPreview = findViewById(R.id.wbPreview);
+        wbGlow = findViewById(R.id.wbGlow);
+        registerVisualizer(wbGlow);
+
+        int halfGap = (int) (12 * density);
+        RecyclerView.ItemDecoration decoration = new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(Rect outRect, View view, RecyclerView parent,
+                                       RecyclerView.State state) {
+                outRect.set(halfGap, halfGap, halfGap, halfGap);
+            }
+        };
+        wbVideoList.setLayoutManager(new GridLayoutManager(this, 4));
+        wbVideoList.addItemDecoration(decoration);
+        wbVideoList.setAdapter(wbVideoAdapter);
+        wbStyleList.setLayoutManager(new GridLayoutManager(this, 6));
+        wbStyleList.addItemDecoration(decoration);
+        wbStyleList.setAdapter(wbStyleAdapter);
+        expandWorkbenchLists();
+        wbVideoList.post(this::expandWorkbenchLists);
+
+        findViewById(R.id.wbBack).setOnClickListener(v -> navigate(PAGE_GALLERY, currentCategory));
+        wbBrowse.setOnClickListener(v -> showDirDialog(
+                Environment.getExternalStorageDirectory(), ".mp4", this::onBrowseVideoPicked));
+        findViewById(R.id.wbPreset).setOnClickListener(v -> showPresetDialog());
+        findViewById(R.id.wbSave).setOnClickListener(v -> showSaveThemeDialog());
+        findViewById(R.id.wbApply).setOnClickListener(v -> applyTheme(draft));
+
+        wbShimmer.setOnCheckedChangeListener((b, checked) -> {
+            if (syncingWorkbench) return;
+            draft.shimmerEnabled = checked;
+            updateWorkbenchPreview();
+        });
+        wbFlowEnabled.setOnCheckedChangeListener((b, checked) -> {
+            if (syncingWorkbench) return;
+            flowEnabled = checked;
             prefs.edit().putBoolean(PREF_FLOW_ENABLED, checked).apply();
-            visualizer.setEnabled2(checked);
+            syncAllVisualizers();
+            applyWorkbenchSwitches();
+        });
+        wbVideoEnabled.setOnCheckedChangeListener((b, checked) -> {
+            if (syncingWorkbench) return;
+            videoEnabled = checked;
+            prefs.edit().putBoolean(PREF_VIDEO_ENABLED, checked).apply();
+            WallpaperConfig.write(videoEnabled,
+                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
+            applyWorkbenchSwitches();
         });
 
-        sbWidth.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int p, boolean fu) {
-                tvWidth.setText(p + "dp");
-                visualizer.setFlowWidth(p * density);
+        bindSlider(wbWidth, v -> {
+            draft.widthDp = v;
+            wbWidthVal.setText(v + "dp");
+            updateWorkbenchPreview();
+        }, null);
+        bindSlider(wbSpeed, v -> {
+            draft.speedPct = v;
+            wbSpeedVal.setText(formatSpeed(v));
+            updateWorkbenchPreview();
+        }, null);
+        bindSlider(wbSens, v -> {
+            draft.sensPct = v;
+            wbSensVal.setText(v + "%");
+            updateWorkbenchPreview();
+        }, null);
+        bindSlider(wbBright, v -> {
+            draft.brightPct = v;
+            wbBrightVal.setText(v + "%");
+            updateWorkbenchPreview();
+        }, null);
+    }
+
+    private void syncWorkbenchControls() {
+        syncingWorkbench = true;
+        applyWorkbenchSwitches();
+        wbShimmer.setChecked(draft.shimmerEnabled);
+        wbWidth.setValue(draft.widthDp);
+        wbSpeed.setValue(draft.speedPct);
+        wbSens.setValue(draft.sensPct);
+        wbBright.setValue(draft.brightPct);
+        wbWidthVal.setText(draft.widthDp + "dp");
+        wbSpeedVal.setText(formatSpeed(draft.speedPct));
+        wbSensVal.setText(draft.sensPct + "%");
+        wbBrightVal.setText(draft.brightPct + "%");
+
+        wbVideoAdapter.notifyDataSetChanged();
+        wbStyleAdapter.notifyDataSetChanged();
+        expandWorkbenchLists();
+        syncingWorkbench = false;
+    }
+
+    /** 两个卡片网格按实测单行高度全高展开，整个工作台由外层 ScrollView 单屏滚动。 */
+    private void expandWorkbenchLists() {
+        sizeWorkbenchList(wbVideoList, wbVideoAdapter.getItemCount(), 4, 80);
+        sizeWorkbenchList(wbStyleList, wbStyleAdapter.getItemCount(), 6, 42);
+    }
+
+    private void sizeWorkbenchList(RecyclerView rv, int count, int columns, int fallbackDp) {
+        if (rv == null) return;
+        int rows = count <= 0 ? 1 : (count + columns - 1) / columns;
+        int gap = (int) (18 * density);
+        int itemH = measureWorkbenchItem(rv, columns, gap);
+        if (itemH <= 0) itemH = (int) (fallbackDp * density);
+        int height = rows * itemH + (rows + 1) * gap;
+        ViewGroup.LayoutParams lp = rv.getLayoutParams();
+        if (lp != null && lp.height != height) {
+            lp.height = height;
+            rv.setLayoutParams(lp);
+        }
+    }
+
+    private int measureWorkbenchItem(RecyclerView rv, int columns, int gap) {
+        RecyclerView.Adapter adapter = rv.getAdapter();
+        int width = rv.getWidth() - gap * (columns - 1);
+        if (adapter == null || adapter.getItemCount() == 0 || width <= 0) return 0;
+        RecyclerView.ViewHolder holder = adapter.createViewHolder(rv, adapter.getItemViewType(0));
+        adapter.bindViewHolder(holder, 0);
+        View item = holder.itemView;
+        item.measure(View.MeasureSpec.makeMeasureSpec(width / columns, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.UNSPECIFIED);
+        return item.getMeasuredHeight();
+    }
+
+    /** 栏目开关状态同步到全部设置条目的置灰与可操作性。 */
+    private void applyWorkbenchSwitches() {
+        boolean prev = syncingWorkbench;
+        syncingWorkbench = true;
+        wbVideoEnabled.setChecked(videoEnabled);
+        wbFlowEnabled.setChecked(flowEnabled);
+        syncingWorkbench = prev;
+
+        wbVideoList.setAlpha(videoEnabled ? 1f : 0.45f);
+        wbBrowse.setEnabled(videoEnabled);
+        wbBrowse.setAlpha(videoEnabled ? 1f : 0.45f);
+
+        wbStyleList.setAlpha(flowEnabled ? 1f : 0.45f);
+        float tuneAlpha = flowEnabled ? 1f : 0.45f;
+        View[] tuneItems = {wbShimmer, wbWidth, wbSpeed, wbSens, wbBright};
+        for (View v : tuneItems) {
+            v.setEnabled(flowEnabled);
+            v.setAlpha(tuneAlpha);
+        }
+    }
+
+    private final class WorkbenchVideoAdapter
+            extends RecyclerView.Adapter<WorkbenchVideoAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final MaterialCardView card;
+            final ThemePreviewView thumb;
+            final TextView name;
+            final TextView tag;
+            final TextView check;
+            VH(View v) {
+                super(v);
+                card = (MaterialCardView) v;
+                thumb = v.findViewById(R.id.wbVideoThumb);
+                name = v.findViewById(R.id.wbVideoName);
+                tag = v.findViewById(R.id.wbVideoTag);
+                check = v.findViewById(R.id.wbVideoCheck);
             }
+        }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) { }
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            return new VH(LayoutInflater.from(MainActivity.this)
+                    .inflate(R.layout.item_wb_video, parent, false));
+        }
 
+        @Override public void onBindViewHolder(VH h, int pos) {
+            VideoSource.Item it = videoItems.get(pos);
+            boolean selected = TextUtils.equals(draft.videoPath, it.path);
+            ThemeItem preview = new ThemeItem();
+            preview.id = "wb_" + it.path.replaceAll("[^a-zA-Z0-9]", "_");
+            preview.videoPath = it.path;
+            preview.style = draft.style;
+            h.thumb.setTheme(preview);
+            h.name.setText(it.name);
+            h.tag.setText("本地");
+            h.check.setVisibility(selected ? View.VISIBLE : View.GONE);
+            h.card.setStrokeColor(selected ? 0xFFE4E8F0 : 0xFF2C2C34);
+            h.card.setStrokeWidth(selected ? 2 : 1);
+            h.itemView.setEnabled(videoEnabled);
+            h.itemView.setOnClickListener(v -> {
+                if (!videoEnabled) return;
+                draft.videoPath = it.path;
+                chosenVideoPath = it.path;
+                VideoSource.setCurrent(MainActivity.this, it.path);
+                syncWorkbenchControls();
+                updateWorkbenchPreview();
+            });
+        }
+
+        @Override public int getItemCount() { return videoItems.size(); }
+    }
+
+    private final class WorkbenchStyleAdapter
+            extends RecyclerView.Adapter<WorkbenchStyleAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final MaterialCardView card;
+            final TextView name;
+            VH(View v) {
+                super(v);
+                card = (MaterialCardView) v;
+                name = v.findViewById(R.id.wbStyleName);
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            return new VH(LayoutInflater.from(MainActivity.this)
+                    .inflate(R.layout.item_wb_style, parent, false));
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            int value = STYLE_VALUES[pos];
+            boolean selected = draft.style == value;
+            h.name.setText(STYLE_NAMES[pos]);
+            h.card.setStrokeColor(selected ? 0xFFE4E8F0 : 0xFF2C2C34);
+            h.card.setStrokeWidth(selected ? 2 : 1);
+            h.itemView.setEnabled(flowEnabled);
+            h.itemView.setOnClickListener(v -> {
+                if (!flowEnabled) return;
+                draft.style = value;
+                syncWorkbenchControls();
+                updateWorkbenchPreview();
+            });
+        }
+
+        @Override public int getItemCount() { return STYLE_VALUES.length; }
+    }
+
+    private void updateWorkbenchPreview() {
+        if (draft == null || wbPreview == null) return;
+        wbPreview.setTheme(draft);
+        configureVisualizer(wbGlow, draft);
+    }
+
+    private void showPresetDialog() {
+        List<ThemeItem> presets = ThemeStore.builtin(this);
+        String[] names = new String[presets.size()];
+        for (int i = 0; i < presets.size(); i++) names[i] = presets.get(i).name;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("载入预设主题")
+                .setItems(names, (d, which) -> {
+                    ThemeItem t = presets.get(which);
+                    draft = t.copy();
+                    draft.applied = false;
+                    syncWorkbenchControls();
+                    updateWorkbenchPreview();
+                    Toast.makeText(this, "已载入：" + t.name, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showSaveThemeDialog() {
+        EditText input = new EditText(this);
+        input.setHint("例如：我的霓虹扫光");
+        input.setText(draft.name == null || "我的混搭".equals(draft.name)
+                ? "我的主题 " + (ThemeStore.loadMine(this).size() + 1) : draft.name);
+        input.setSingleLine(true);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("保存为我的主题")
+                .setView(input)
+                .setPositiveButton("保存", (d, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) name = "我的主题";
+                    ThemeItem t = draft.copy();
+                    t.id = "custom_" + System.currentTimeMillis();
+                    t.name = name;
+                    t.desc = videoLabel(t.videoPath) + " + " + styleName(t.style)
+                            + " · 向内 " + t.widthDp + "dp";
+                    t.builtin = false;
+                    t.applied = false;
+                    if (ThemeStore.saveMine(t)) {
+                        Toast.makeText(this, "已保存：" + name, Toast.LENGTH_SHORT).show();
+                        refreshMine();
+                    } else {
+                        Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    // ==================== 页 4：我的主题 ====================
+
+    private void initMine() {
+        pages[PAGE_MINE] = inflatePage(R.layout.page_mine);
+        mineGrid = findViewById(R.id.mineGrid);
+        mineCurrentPreview = findViewById(R.id.mineCurrentPreview);
+        mineCurrentName = findViewById(R.id.mineCurrentName);
+        mineCurrentInfo = findViewById(R.id.mineCurrentInfo);
+        mineGrid.setLayoutManager(new GridLayoutManager(this, 3));
+        int halfGap = (int) (12 * density);
+        mineGrid.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                prefs.edit().putInt(PREF_FLOW_WIDTH, sb.getProgress()).apply();
+            public void getItemOffsets(Rect outRect, View view, RecyclerView parent,
+                                       RecyclerView.State state) {
+                outRect.set(halfGap, halfGap, halfGap, halfGap);
             }
         });
+        mineGrid.setAdapter(mineAdapter);
 
-        sbSens.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int p, boolean fu) {
-                tvSens.setText(p + "%");
-                visualizer.setSensitivity(0.5f + (p / 100f) * 1.5f);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) { }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                prefs.edit().putInt(PREF_FLOW_SENSITIVITY, sb.getProgress()).apply();
-            }
+        findViewById(R.id.mineImport).setOnClickListener(v -> showDirDialog(
+                Environment.getExternalStorageDirectory(), ".json", this::onImportThemePicked));
+        findViewById(R.id.mineToWorkbench).setOnClickListener(v -> {
+            draft = applied.copy();
+            draft.applied = false;
+            navigate(PAGE_WORKBENCH, currentCategory);
         });
-
-        sbBright.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int p, boolean fu) {
-                tvBright.setText(p + "%");
-                visualizer.setBrightness(p / 100f);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) { }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                prefs.edit().putInt(PREF_FLOW_BRIGHTNESS, sb.getProgress()).apply();
-            }
-        });
-
-        sbSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int p, boolean fu) {
-                tvSpeed.setText(formatSpeed(p));
-                visualizer.setFlowSpeed(p / 100f);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) { }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                prefs.edit().putInt(PREF_FLOW_SPEED, sb.getProgress()).apply();
-            }
-        });
-
-        Button btnStart = findViewById(R.id.btnStart);
-        Button btnStop = findViewById(R.id.btnStop);
-
-        btnStart.setOnClickListener(v -> {
-            int pos = spinnerVideo.getSelectedItemPosition();
-            if (pos >= 0 && pos < videoItems.size()) {
-                VideoSource.setCurrent(this, videoItems.get(pos).path);
-            }
+        findViewById(R.id.mineExport).setOnClickListener(v -> exportCurrentTheme());
+        findViewById(R.id.mineDesktop).setOnClickListener(v -> {
+            ThemeStore.apply(this, applied, videoEnabled);
             startService(new Intent(MainActivity.this, OverlayService.class));
             finish();
         });
-
-        btnStop.setOnClickListener(v -> {
-            stopService(new Intent(MainActivity.this, OverlayService.class));
-            finish();
+        findViewById(R.id.mineStopService).setOnClickListener(v -> {
+            pauseDesktopEffects();
+            Toast.makeText(this, "已停止所有桌面效果", Toast.LENGTH_SHORT).show();
         });
-
-        
-        analyzer = AudioAnalyzer.get();
-        analyzer.setListener(frame -> {
-            if (visualizer != null) visualizer.onFrame(frame);
-        });
-        ensurePermissionsThen(() -> analyzer.start(this));
     }
 
-    /** 关掉视频壁纸时，把视频相关的控件一起置灰。 */
-    private void applyVideoEnabled(boolean on) {
-        float a = on ? 1f : 0.4f;
-        View btnBrowse = findViewById(R.id.btnBrowse);
-        spinnerVideo.setEnabled(on);
-        spinnerVideo.setAlpha(a);
-        btnBrowse.setEnabled(on);
-        btnBrowse.setAlpha(a);
+    private void refreshMine() {
+        applied = ThemeStore.current(this);
+        mineCurrentPreview.setTheme(applied);
+        mineCurrentName.setText(appliedThemeName() + " · 当前生效");
+        mineCurrentInfo.setText(
+                "videoPath: " + applied.videoPath + "\n"
+                        + "style: " + styleName(applied.style) + "\n"
+                        + "glowWidth: " + applied.widthDp + "dp\n"
+                        + "speed / sens / bright: "
+                        + formatSpeed(applied.speedPct) + " / "
+                        + applied.sensPct + "% / " + applied.brightPct + "%\n"
+                        + "shimmer: " + (applied.shimmerEnabled ? "开" : "关") + "\n"
+                        + WallpaperConfig.CONFIG_PATH);
+
+        mineItems = ThemeStore.byCategory(this, ThemeStore.CATEGORY_ALL);
+        mineAdapter.notifyDataSetChanged();
     }
 
-    /** 进度 1..200 → 0.01..2.00 圈/秒。 */
+    private final class MineAdapter extends RecyclerView.Adapter<MineAdapter.VH> {
+        private static final int TYPE_CREATE = 1;
+
+        final class VH extends RecyclerView.ViewHolder {
+            final MaterialCardView card;
+            final ThemePreviewView thumb;
+            final TextView name;
+            final TextView desc;
+            final TextView badge;
+            final MaterialButton apply;
+            final MaterialButton delete;
+            VH(View v, int type) {
+                super(v);
+                card = (MaterialCardView) v;
+                if (type == TYPE_CREATE) {
+                    thumb = null; name = null; desc = null;
+                    badge = null; apply = null; delete = null;
+                } else {
+                    thumb = v.findViewById(R.id.cardThumb);
+                    name = v.findViewById(R.id.cardName);
+                    desc = v.findViewById(R.id.cardDesc);
+                    badge = v.findViewById(R.id.cardBadge);
+                    apply = v.findViewById(R.id.cardApply);
+                    delete = v.findViewById(R.id.cardDelete);
+                }
+            }
+        }
+
+        @Override public int getItemViewType(int pos) {
+            return pos == mineItems.size() ? TYPE_CREATE : 0;
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            if (type == TYPE_CREATE) {
+                int h = (int) (220 * density);
+                MaterialCardView card = new MaterialCardView(MainActivity.this);
+                card.setCardBackgroundColor(0xFF141418);
+                card.setStrokeColor(0xFF3A3A44);
+                card.setStrokeWidth(1);
+                LinearLayout box = new LinearLayout(MainActivity.this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setGravity(android.view.Gravity.CENTER);
+                TextView plus = new TextView(MainActivity.this);
+                plus.setText("＋");
+                plus.setTextSize(32);
+                plus.setTextColor(0xFF9B9BA9);
+                plus.setGravity(android.view.Gravity.CENTER);
+                TextView title = new TextView(MainActivity.this);
+                title.setText("混搭新主题");
+                title.setTextColor(0xFFE8E8F0);
+                title.setTextSize(14);
+                title.setGravity(android.view.Gravity.CENTER);
+                TextView sub = new TextView(MainActivity.this);
+                sub.setText("从工作台创建");
+                sub.setTextColor(0xFF9B9BA9);
+                sub.setTextSize(11);
+                sub.setGravity(android.view.Gravity.CENTER);
+                box.addView(plus, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                box.addView(title, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                box.addView(sub, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                card.addView(box, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, h, android.view.Gravity.CENTER));
+                return new VH(card, TYPE_CREATE);
+            }
+            return new VH(LayoutInflater.from(MainActivity.this)
+                    .inflate(R.layout.item_theme_card, parent, false), 0);
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            if (pos >= mineItems.size()) {
+                h.card.setOnClickListener(v -> {
+                    draft = applied.copy();
+                    draft.applied = false;
+                            navigate(PAGE_WORKBENCH, currentCategory);
+                });
+                return;
+            }
+            ThemeItem t = mineItems.get(pos);
+            h.thumb.setTheme(t);
+            h.name.setText(t.name);
+            h.badge.setText(isApplied(t) ? "当前" : (t.builtin ? "内置" : "自建"));
+            h.desc.setText((t.builtin ? "内置 · " : "自建混搭 · ")
+                    + t.widthDp + "dp · " + styleName(t.style));
+            h.apply.setOnClickListener(v -> applyTheme(t));
+            if (t.builtin) {
+                h.delete.setVisibility(View.GONE);
+            } else {
+                h.delete.setVisibility(View.VISIBLE);
+                h.delete.setOnClickListener(v -> new MaterialAlertDialogBuilder(MainActivity.this)
+                        .setTitle("删除主题")
+                        .setMessage("确定删除「" + t.name + "」？")
+                        .setPositiveButton("删除", (d, which) -> {
+                            ThemeStore.deleteMine(t);
+                            refreshMine();
+                            Toast.makeText(MainActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("取消", null)
+                        .show());
+            }
+        }
+
+        @Override public int getItemCount() { return mineItems.size() + 1; }
+    }
+
+    // ==================== 主题应用与配置 ====================
+
+    private void applyTheme(ThemeItem t) {
+        if (t == null) return;
+        boolean ok = ThemeStore.apply(this, t, videoEnabled);
+        if (!ok) {
+            Toast.makeText(this, "配置保存失败", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        applied = ThemeStore.current(this);
+        chosenVideoPath = applied.videoPath;
+        ensureVideoItem(chosenVideoPath);
+        draft = applied.copy();
+        draft.id = "";
+        draft.name = "我的混搭";
+        draft.applied = false;
+        Toast.makeText(this, "已应用：" + t.name
+                + "（" + videoLabel(t.videoPath) + " + " + styleName(t.style) + "）",
+                Toast.LENGTH_SHORT).show();
+        if (currentPage == PAGE_GALLERY) renderGallery();
+        else if (currentPage == PAGE_CATALOG) catalogAdapter.notifyDataSetChanged();
+        else if (currentPage == PAGE_WORKBENCH) {
+            syncWorkbenchControls();
+            updateWorkbenchPreview();
+        } else if (currentPage == PAGE_MINE) refreshMine();
+    }
+
+    private void exportCurrentTheme() {
+        File dir = new File(ThemeStore.THEMES_DIR, "export");
+        if (!dir.exists() && !dir.mkdirs()) {
+            Toast.makeText(this, "导出目录创建失败", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ThemeItem t = applied.copy();
+        t.id = "import_" + System.currentTimeMillis();
+        t.name = applied.name;
+        String safe = t.name.replaceAll("[^a-zA-Z0-9_\\u4e00-\\u9fa5-]", "_");
+        File out = new File(dir, safe + ".json");
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            fos.write(ThemeStore.toJson(t).toString().getBytes(StandardCharsets.UTF_8));
+            Toast.makeText(this, "已导出：" + out.getAbsolutePath(), Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            Toast.makeText(this, "导出失败", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void onBrowseVideoPicked(File file) {
+        chosenVideoPath = file.getAbsolutePath();
+        ensureVideoItem(chosenVideoPath);
+        VideoSource.setCurrent(this, chosenVideoPath);
+        if (draft != null) {
+            draft.videoPath = chosenVideoPath;
+            syncWorkbenchControls();
+            updateWorkbenchPreview();
+        }
+        Toast.makeText(this, "已选取：" + file.getName(), Toast.LENGTH_SHORT).show();
+    }
+
+    private void onImportThemePicked(File file) {
+        try {
+            String json = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            ThemeItem t = ThemeStore.fromJson(new org.json.JSONObject(json));
+            if (t == null) throw new IllegalArgumentException("invalid theme");
+            t.id = "import_" + System.currentTimeMillis();
+            t.name = t.name + " (导入)";
+            if (ThemeStore.saveMine(t)) {
+                refreshMine();
+                Toast.makeText(this, "已导入：" + t.name, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "导入保存失败", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Throwable e) {
+            Toast.makeText(this, "主题包解析失败", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void ensureVideoItem(String path) {
+        if (path == null) return;
+        for (VideoSource.Item it : videoItems) {
+            if (it.path.equals(path)) return;
+        }
+        if (new File(path).exists()) {
+            videoItems.add(new VideoSource.Item(new File(path).getName(), path));
+        }
+    }
+
+    private String appliedThemeName() {
+        for (ThemeItem t : ThemeStore.byCategory(this, ThemeStore.CATEGORY_ALL)) {
+            if (isApplied(t)) return t.name;
+        }
+        return "自定义混搭";
+    }
+
+    private boolean isApplied(ThemeItem t) {
+        return applied != null && t != null
+                && t.style == applied.style
+                && t.widthDp == applied.widthDp
+                && t.sensPct == applied.sensPct
+                && t.brightPct == applied.brightPct
+                && t.speedPct == applied.speedPct
+                && t.shimmerEnabled == applied.shimmerEnabled
+                && TextUtils.equals(t.videoPath, applied.videoPath);
+    }
+
+    // ==================== 预览渲染同步 ====================
+
+    private void registerVisualizer(AudioVisualizerView v) {
+        visualizers.add(v);
+    }
+
+    private void configureVisualizer(AudioVisualizerView v, ThemeItem t) {
+        v.setEnabled2(flowEnabled);
+        v.setStyle(t.style);
+        v.setFlowWidth(t.widthDp * density);
+        v.setSensitivity(0.5f + (t.sensPct / 100f) * 1.5f);
+        v.setBrightness(t.brightPct / 100f);
+        v.setFlowSpeed(t.speedPct / 100f);
+        v.setShimmerEnabled(t.shimmerEnabled);
+    }
+
+    private void syncAllVisualizers() {
+        for (AudioVisualizerView v : visualizers) {
+            v.setEnabled2(flowEnabled);
+        }
+    }
+
+    // ==================== 通用控件与文件浏览 ====================
+
+    private static MaterialButton makeChip(Context ctx, String text) {
+        MaterialButton chip = new MaterialButton(ctx, null, R.style.Widget_Jetour_Button_Rounded);
+        chip.setMinWidth(0);
+        chip.setText(text);
+        return chip;
+    }
+
+    private MaterialButton makeChip(String text) {
+        return makeChip(this, text);
+    }
+
+    private static void styleChip(MaterialButton chip, boolean checked) {
+        chip.setStrokeWidth(0);
+        chip.setStrokeColor(null);
+        chip.setBackgroundTintList(ColorStateList.valueOf(
+                checked ? 0xFFE4E8F0 : 0xFF24242A));
+        chip.setTextColor(checked ? 0xFF0C0C0C : 0xFFFFFFFF);
+    }
+
+    private void addBadge(LinearLayout group, String text, boolean highlight) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(11);
+        tv.setTextColor(highlight ? 0xFFB8C4D4 : 0xFFC9C9D6);
+        tv.setBackgroundColor(highlight ? 0xFF2A303A : 0xFF2C2C36);
+        tv.setPadding((int) (9 * density), (int) (4 * density),
+                (int) (9 * density), (int) (4 * density));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd((int) (8 * density));
+        group.addView(tv, lp);
+    }
+
+    private interface SliderChange { void onValue(int p); }
+    private interface SliderCommit { void onCommit(int p); }
+
+    private static void bindSlider(Slider slider, SliderChange onChange, SliderCommit onCommit) {
+        slider.addOnChangeListener((s, value, fromUser) -> onChange.onValue(Math.round(value)));
+        if (onCommit != null) {
+            slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+                @Override public void onStartTrackingTouch(Slider s) { }
+                @Override public void onStopTrackingTouch(Slider s) {
+                    onCommit.onCommit(Math.round(s.getValue()));
+                }
+            });
+        }
+    }
+
+    private static String pad2(int n) {
+        return n < 10 ? "0" + n : String.valueOf(n);
+    }
+
     private static String formatSpeed(int progressPct) {
         int p = Math.max(1, Math.min(200, progressPct));
         return (p / 100f) + " 圈/s";
     }
 
-    
-    private void showFileBrowser() {
-        File startDir = Environment.getExternalStorageDirectory();
-        if (startDir == null || !startDir.isDirectory()) {
-            startDir = new File("/sdcard");
-        }
-        showDirDialog(startDir);
+    private static String videoLabel(String path) {
+        if (path == null || path.isEmpty()) return "未选择视频";
+        return new File(path).getName();
     }
 
-    
-    private void showDirDialog(final File dir) {
+    private static String styleName(int style) {
+        for (int i = 0; i < STYLE_VALUES.length; i++) {
+            if (STYLE_VALUES[i] == style) return STYLE_NAMES[i];
+        }
+        return "Siri 流光";
+    }
+
+    private void showDirDialog(final File dir, final String extension, final Consumer<File> onPick) {
+        File base = dir != null && dir.isDirectory() ? dir : new File("/sdcard");
         List<File> subDirs = new ArrayList<>();
-        List<File> mp4Files = new ArrayList<>();
-        File[] children = dir.listFiles();
+        List<File> files = new ArrayList<>();
+        File[] children = base.listFiles();
         if (children != null) {
             for (File f : children) {
                 if (f.isDirectory()) {
                     subDirs.add(f);
-                } else if (f.getName().toLowerCase().endsWith(".mp4")) {
-                    mp4Files.add(f);
+                } else if (f.getName().toLowerCase().endsWith(extension)) {
+                    files.add(f);
                 }
             }
         }
         Collections.sort(subDirs, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
-        Collections.sort(mp4Files, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        Collections.sort(files, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
 
-        
         List<String> names = new ArrayList<>();
         List<File> targets = new ArrayList<>();
-        boolean isRoot = isStorageRoot(dir);
-        if (!isRoot) {
+        boolean isRoot = isStorageRoot(base);
+        if (!isRoot && base.getParentFile() != null) {
             names.add("↑ 返回上级");
-            targets.add(dir.getParentFile());
+            targets.add(base.getParentFile());
         }
         for (File d : subDirs) {
             names.add("📁 " + d.getName());
             targets.add(d);
         }
-        for (File f : mp4Files) {
-            names.add("🎬 " + f.getName());
+        for (File f : files) {
+            names.add("📄 " + f.getName());
             targets.add(f);
         }
 
-        String title = dir.getAbsolutePath();
+        String title = base.getAbsolutePath();
         if (title.length() > 40) title = "..." + title.substring(title.length() - 38);
-
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_list_item_1, names);
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(title);
-        builder.setAdapter(adapter, (dialog, which) -> {
-            File target = targets.get(which);
-            if (target == null) return;
-            if (target.isDirectory()) {
-                showDirDialog(target);
-            } else {
-                
-                pickVideoFile(target);
-            }
-        });
-        builder.setNegativeButton("取消", null);
-        builder.show();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setAdapter(adapter, (dialog, which) -> {
+                    File target = targets.get(which);
+                    if (target == null) return;
+                    if (target.isDirectory()) {
+                        showDirDialog(target, extension, onPick);
+                    } else {
+                        onPick.accept(target);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
-    
     private boolean isStorageRoot(File dir) {
         if (dir == null) return true;
         File parent = dir.getParentFile();
         return parent == null || !parent.canRead()
                 || "/storage".equals(dir.getAbsolutePath())
                 || "/sdcard".equals(dir.getAbsolutePath())
-                || Environment.getExternalStorageDirectory().getAbsolutePath().equals(dir.getAbsolutePath());
+                || Environment.getExternalStorageDirectory().getAbsolutePath()
+                .equals(dir.getAbsolutePath());
     }
 
-    
-    private void pickVideoFile(File file) {
-        VideoSource.setCurrent(this, file.getAbsolutePath());
-        Toast.makeText(this, "已选取: " + file.getName(), Toast.LENGTH_SHORT).show();
-
-        
-        videoItems = VideoSource.list(this);
-        boolean exists = false;
-        for (VideoSource.Item it : videoItems) {
-            if (it.path.equals(file.getAbsolutePath())) { exists = true; break; }
-        }
-        if (!exists) {
-            videoItems.add(new VideoSource.Item(file.getName(), file.getAbsolutePath(), false));
-        }
-        List<String> videoNames = new ArrayList<>();
-        int idx = 0;
-        for (int i = 0; i < videoItems.size(); i++) {
-            videoNames.add(videoItems.get(i).name);
-            if (videoItems.get(i).path.equals(file.getAbsolutePath())) idx = i;
-        }
-        ArrayAdapter<String> videoAdapter = new ArrayAdapter<>(
-                this, R.layout.spinner_item, videoNames);
-        videoAdapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-        spinnerVideo.setAdapter(videoAdapter);
-        spinnerVideo.setSelection(idx);
-    }
-
-    /**
-     * 手机版需要两个运行时授权：
-     *  - RECORD_AUDIO：Android 14 禁用 session 0 后，麦克风是唯一可用的采集源；
-     *  - SYSTEM_ALERT_WINDOW：叠加灯带窗口。
-     * 车机版（system uid）默认已具备，这里会被跳过。
-     */
+    /** 车机 system uid 默认已具备权限；手机版按需申请录音与悬浮窗权限。 */
     private void ensurePermissionsThen(Runnable onGranted) {
         boolean needMic = checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED;
@@ -458,10 +1291,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        resumeDesktopEffects();
         super.onDestroy();
-        if (analyzer != null) {
-            analyzer.stop();
-        }
+        if (analyzer != null) analyzer.stop();
     }
 
     @Override

@@ -12,20 +12,17 @@ import java.util.List;
 
 /**
  * 视频源列表 + 选中状态持久化。
- *   - 内置：R.raw.su7
- *   - 外部：/sdcard/Movies
+ * 仅使用 /sdcard/Movies 下的本地 mp4 文件，不再包含内置视频。
  */
 public final class VideoSource {
 
-    public static final String BUILTIN_PATH = "builtin:raw/su7";
     private static final String PREF_KEY = "video_source";
 
     public static class Item {
         public final String name;
         public final String path;
-        public final boolean builtin;
-        public Item(String name, String path, boolean builtin) {
-            this.name = name; this.path = path; this.builtin = builtin;
+        public Item(String name, String path) {
+            this.name = name; this.path = path;
         }
     }
 
@@ -33,14 +30,13 @@ public final class VideoSource {
 
     public static List<Item> list(Context ctx) {
         List<Item> items = new ArrayList<>();
-        items.add(new Item("su7 (内置)", BUILTIN_PATH, true));
         File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
         if (dir != null && dir.isDirectory()) {
             File[] files = dir.listFiles((d, n) -> n != null && n.toLowerCase().endsWith(".mp4"));
             if (files != null && files.length > 0) {
                 Arrays.sort(files, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
                 for (File f : files) {
-                    items.add(new Item(f.getName(), f.getAbsolutePath(), false));
+                    items.add(new Item(f.getName(), f.getAbsolutePath()));
                 }
             }
         }
@@ -48,12 +44,15 @@ public final class VideoSource {
     }
 
     public static String currentPath(Context ctx) {
-        return PreferenceManager.getDefaultSharedPreferences(ctx)
-                .getString(PREF_KEY, BUILTIN_PATH);
+        String saved = PreferenceManager.getDefaultSharedPreferences(ctx)
+                .getString(PREF_KEY, "");
+        if (saved != null && !saved.isEmpty() && new File(saved).isFile()) return saved;
+        List<Item> items = list(ctx);
+        return items.isEmpty() ? "" : items.get(0).path;
     }
 
     public static void setCurrent(Context ctx, String path) {
         PreferenceManager.getDefaultSharedPreferences(ctx).edit()
-                .putString(PREF_KEY, path).apply();
+                .putString(PREF_KEY, path == null ? "" : path).apply();
     }
 }
