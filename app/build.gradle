@@ -10,8 +10,8 @@ android {
         applicationId "com.qianxian.MyCarTheme"
         minSdk 26
         targetSdk 34
-        versionCode 125
-        versionName "1.0.25"
+        versionCode 127
+        versionName "1.2.7"
     }
 
     buildTypes {

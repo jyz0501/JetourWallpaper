@@ -7,7 +7,7 @@
 - 项目名：`MyCarTheme`
 - 应用名：`麦咖主题`
 - 包名：`com.qianxian.MyCarTheme`
-- 版本：`1.0.25`（versionCode 125）
+- 版本：`1.2.7`（versionCode 127）
 - 最低 SDK：26（Android 8.0），编译/目标 SDK：34
 - 开源协议：[MIT](LICENSE)
 
