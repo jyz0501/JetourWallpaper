@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "car-screen-bridge": {
+      "timeout": 60000,
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "-u",
+        "${workspaceFolder}/dist/car-screen-bridge-mcp/server.py"
+      ],
+      "cwd": "${workspaceFolder}/dist/car-screen-bridge-mcp",
+      "env": {
+        "CAR_SERIAL": "77259f1f"
+      },
+      "disabled": false
+    }
+  }
+}

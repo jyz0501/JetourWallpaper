@@ -52,8 +52,9 @@ app/src/main/java/com/qianxian/MyCarTheme/
 app/src/main/res/layout/              页面与卡片布局
 app/src/main/res/drawable-nodpi/      内置主题首帧缩略图
 sign/                                 本地签名密钥（不入库）
-tools/car_screen_bridge/              车机 ADB 实时画面与自动调试 MCP 桥
+tools/car_screen_bridge/              车机 ADB 实时画面与自动调试 MCP 桥（源码）
 dist/                                 平台签名成品 APK
+dist/car-screen-bridge-mcp/           独立可分发的 car-screen-bridge MCP 包
 LICENSE                               MIT 开源协议全文
 ```
 
@@ -154,7 +155,11 @@ OnlineThemeManager.get().registerProvider(new MyPlatformProvider());
 
 ## 实时调试桥（MCP）
 
-`tools/car_screen_bridge/` 是 ADB 实时画面桥接服务，通过 MCP 暴露 `get_latest_frame`、`get_metrics`、`get_logcat_state`、`device_action`、`adb_auto_debug` 等工具，用于车机实时分析与自动调试闭环。详见 `C:\Users\Administrator\.codebuddy\mcp.json` 中的 `car-screen-bridge` 配置。
+`tools/car_screen_bridge/` 是 USB-ADB 实时画面桥接服务的开发源码，独立分发版位于 `dist/car-screen-bridge-mcp/`（含 `mcp.json`、`server.py`、`bridge.py`、`requirements.txt` 和详细说明）。服务通过 MCP 暴露 `bridge_status`、`get_latest_frame`、`get_metrics`、`get_logcat_state`、`wait_for_event`、`device_action`、`adb_diagnostics`、`adb_auto_debug`、`vision_analyze` 共 9 个工具，用于车机实时分析与自动调试闭环。
+
+CodeBuddy IDE 只读取用户级 `%USERPROFILE%\.codebuddy\mcp.json` 中的自定义 MCP 配置：将 `dist/car-screen-bridge-mcp/mcp.json` 的 `car-screen-bridge` 条目合并进去（保留其他条目），按实际路径调整 `args`/`cwd` 与 `command`，保持 `disabled: false` 后重连即可。环境变量、工具参数与白名单动作详见 `dist/car-screen-bridge-mcp/README.md`。
+
+该 MCP 只是 USB ADB 的封装，用于取流、指标与自动验收；直接安装或推送文件使用 `adb` 命令即可，无需启用 MCP。
 
 ## 开源协议
 
