@@ -11,7 +11,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 
-/** 桌面视频壁纸的统一配置。 */
 public final class WallpaperConfig {
 
     private static final String TAG = "WallpaperConfig";

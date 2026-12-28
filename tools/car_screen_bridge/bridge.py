@@ -94,10 +94,10 @@ def _kill_tree(proc: subprocess.Popen | None) -> None:
         else:
             proc.terminate()
         proc.wait(timeout=3)
-    except Exception:  # noqa: BLE001
+    except Exception:
         try:
             proc.kill()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
 
@@ -172,7 +172,6 @@ class ScreenBridge:
             time.sleep(0.1)
         return False
 
-    # ---------- stream ----------
 
     def _stream_loop(self) -> None:
         frame_bytes = WIDTH * HEIGHT * 3
@@ -218,7 +217,7 @@ class ScreenBridge:
                         break
                     frame = np.frombuffer(buf, dtype=np.uint8).reshape((HEIGHT, WIDTH, 3))
                     self._on_frame(frame)
-            except Exception as exc:  # noqa: BLE001 - keep bridge alive
+            except Exception as exc:
                 self.stream_errors.append(f"{type(exc).__name__}: {exc}")
             finally:
                 _kill_tree(adb_proc)
@@ -282,14 +281,13 @@ class ScreenBridge:
             self.anomalies = anomalies
             self.metric_history.append(m)
 
-    # ---------- logcat ----------
 
     def _seed_logcat(self) -> None:
         try:
             proc = _run_adb("shell", "logcat -d -s OverlayService:V | tail -80", timeout=20)
             for line in proc.stdout.splitlines():
                 self._parse_line(line)
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
     def _logcat_loop(self) -> None:
@@ -312,7 +310,7 @@ class ScreenBridge:
                     if self._stop.is_set():
                         break
                     self._parse_line(line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 self.stream_errors.append(f"logcat: {type(exc).__name__}: {exc}")
             finally:
                 _kill_tree(proc)
@@ -365,7 +363,6 @@ class ScreenBridge:
                     )
                 self.overlay["last_log_ts"] = time.time()
 
-    # ---------- snapshots ----------
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -408,7 +405,6 @@ class ScreenBridge:
                 "raw_lines": list(self.log_lines)[-raw_lines:],
             }
 
-    # ---------- condition evaluation ----------
 
     def wait_for_condition(self, condition: str, timeout: float = 10.0) -> tuple[bool, float]:
         pred = CONDITIONS.get(condition)
@@ -444,7 +440,6 @@ class ScreenBridge:
             "metrics": dict(self.metrics),
         }
 
-    # ---------- device actions (whitelisted) ----------
 
     def device_action(self, action: str, **params: Any) -> dict[str, Any]:
         if action == "wait":
@@ -625,7 +620,6 @@ class ScreenBridge:
             result["ok"] = result["ok"] and result["start_result"]["ok"]
         return result
 
-    # ---------- automated debug plan ----------
 
     def run_debug_plan(
         self,

@@ -1,6 +1,5 @@
 package com.qianxian.MyCarTheme;
 
-/** 主题商城的主题条目：一组视频源 + 流光样式 + 参数 + 预览色板。 */
 public class ThemeItem {
     public String id;
     public String name;
@@ -74,7 +73,6 @@ public class ThemeItem {
         return t;
     }
 
-    /** 预览渐变色板，至少两个颜色；无自定义色板时直接取实时渲染的样式色板。 */
     public int[] colors() {
         if (previewColors != null && previewColors.length >= 2) return previewColors;
         return EdgeGlowRenderer.stylePalette(style);

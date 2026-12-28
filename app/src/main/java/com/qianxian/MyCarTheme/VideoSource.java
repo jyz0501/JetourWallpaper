@@ -10,11 +10,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * 视频源列表 + 选中状态持久化。
- * 内置壁纸（APK assets）优先，其次扫描 /sdcard/Movies 下的本地 mp4；
- * 内置壁纸不释放到 sdcard，统一以 asset: 虚拟路径标识。
- */
 public final class VideoSource {
 
     private static final String PREF_KEY = "video_source";

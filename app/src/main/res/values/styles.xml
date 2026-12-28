@@ -23,7 +23,6 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Jetour.AlertDialog</item>
     </style>
 
-    <!-- Material3 弹窗：统一深色圆角卡片与椭圆按钮 -->
     <style name="ShapeAppearance.Jetour.Dialog" parent="ShapeAppearance.Material3.Corner.Medium">
         <item name="cornerSize">20dp</item>
     </style>
@@ -73,14 +72,12 @@
         <item name="buttonBarNeutralButtonStyle">@style/Widget.Jetour.DialogButton.Negative</item>
     </style>
 
-    <!-- Material3 形状：圆角（次要按钮）与椭圆（主要按钮） -->
     <style name="ShapeAppearance.Jetour.Rounded" parent="ShapeAppearance.Material3.SmallComponent">
         <item name="cornerSize">8dp</item>
     </style>
 
     <style name="ShapeAppearance.Jetour.Pill" parent="ShapeAppearance.Material3.Corner.Full" />
 
-    <!-- Material3 圆角按钮：次要操作、卡片按钮、选择项 -->
     <style name="Widget.Jetour.Button.Rounded" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">36dp</item>
@@ -92,7 +89,6 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Rounded</item>
     </style>
 
-    <!-- Material3 椭圆按钮：主要操作 -->
     <style name="Widget.Jetour.Button.Pill" parent="Widget.Material3.Button">
         <item name="android:minWidth">0dp</item>
         <item name="android:paddingStart">18dp</item>
@@ -100,7 +96,6 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Pill</item>
     </style>
 
-    <!-- Material3 椭圆描边按钮：次要操作 -->
     <style name="Widget.Jetour.Button.PillOutlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minWidth">0dp</item>
         <item name="android:paddingStart">18dp</item>
@@ -112,7 +107,6 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Jetour.Pill</item>
     </style>
 
-    <!-- Material3 圆形半透明翻页按钮 -->
     <style name="Widget.Jetour.Button.NavCircle" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>

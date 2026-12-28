@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:background="#FF0C0C0C">
 
-    <!-- 全屏主题背景 + 贴边流光 -->
     <com.qianxian.MyCarTheme.ThemePreviewView
         android:id="@+id/galleryBg"
         android:layout_width="match_parent"
@@ -18,7 +17,6 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <!-- 中央大标题 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -58,7 +56,6 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- 左下信息卡 -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="380dp"
         android:layout_height="wrap_content"
@@ -122,7 +119,6 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 左右翻页：圆形按钮，图片两侧垂直居中 -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/galleryPrev"
         style="@style/Widget.Jetour.Button.NavCircle"
@@ -141,7 +137,6 @@
         android:layout_marginEnd="24dp"
         android:text="›" />
 
-    <!-- 数量标识：底部居中，元素在指示框内垂直居中 -->
     <LinearLayout
         android:id="@+id/galleryDots"
         android:layout_width="wrap_content"

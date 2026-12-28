@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 车机应用：以 system uid 运行，配合平台签名可抓取全局音频输出、读 logcat、使用高权限窗口类型 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:sharedUserId="android.uid.system">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- SystemAlertWindow 真正叠加视频到桌面之上 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- 读外部存储扫描 /sdcard/Movies/*.mp4 视频源，写统一配置文件 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <!-- 读取 logcat 监听高德导航心跳(MXNavi/Amap_ 日志)判断导航是否运行 -->
-    <!-- system uid + 平台签名自动持有此权限 -->
     <uses-permission android:name="android.permission.READ_LOGS" />
-    <!-- Visualizer 抓取全局音频输出电平驱动流光灯；system uid 自动持有 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- 在线主题：访问第三方平台视频与图片资源 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -43,8 +36,6 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- 快捷调用入口：透明无 UI；直接启停 OverlayService 并 finish。
-             支持外部 Intent / Launcher 长按图标快捷方式 / 第三方桌面调用 -->
         <activity
             android:name=".QuickActionActivity"
             android:exported="true"
@@ -75,7 +66,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- 桌面小部件：直接启动/关闭叠加层 -->
         <receiver
             android:name=".OverlayAppWidget"
             android:exported="true"

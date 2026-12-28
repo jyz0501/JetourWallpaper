@@ -9,7 +9,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 顶部品牌栏 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -50,14 +49,12 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- 4 页容器（全宽） -->
         <FrameLayout
             android:id="@+id/pageContainer"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- 底部导航栏（替换原左侧菜单） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="68dp"

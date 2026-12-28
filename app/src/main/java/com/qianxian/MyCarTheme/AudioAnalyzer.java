@@ -10,22 +10,6 @@ import android.media.audiofx.Visualizer;
 import android.os.SystemClock;
 import android.util.Log;
 
-/**
- * Chroma 级音频律动分析引擎。
- *
- * 两条采集链路，自动切换：
- *  1. Visualizer(session 0)：直接抓全局音频输出，零延迟、无环境噪声。
- *     仅在 system uid + 平台签名（车机版）下可用。
- *  2. AudioRecord(MIC)：Android 14 起三方 App 无法使用 session 0，
- *     手机版自动回退到麦克风采集，外放/环境声同样能驱动灯光。
- *
- * 信号处理（两条链路共用）：
- *  - 对数分频：FFT 拆成 16 个频段，低频窄、高频宽，符合听感；
- *  - 统计节拍检测：瞬时能量 > 局部均值 × C + 方差修正，190ms 去抖，并估算 BPM；
- *  - AGC 自适应增益：跟踪近期峰值，小音量与安静片段也能驱动灯光；
- *  - 色相由低频占比、高频占比、频谱重心共同决定；
- *  - 一次回调输出完整 AudioFrame，保证亮度/颜色/节拍严格同步。
- */
 public class AudioAnalyzer {
 
     private static final String TAG = "AudioAnalyzer";
@@ -41,7 +25,6 @@ public class AudioAnalyzer {
         return INSTANCE;
     }
 
-    /** 频谱柱数量。 */
     public static final int BANDS = 16;
 
     private static final int HISTORY = 32;
@@ -49,7 +32,6 @@ public class AudioAnalyzer {
     private static final float BEAT_VAR_K = 0.020f;
     private static final long BEAT_MIN_GAP_MS = 190L;
 
-    // ---- 麦克风采集参数 ----
     private static final int MIC_RATE = 44100;
     private static final int MIC_FFT = 1024;
 
@@ -92,7 +74,6 @@ public class AudioAnalyzer {
         this.listener = l;
     }
 
-    // ==================== 生命周期 ====================
 
     public synchronized void start(Context context) {
         this.ctx = context == null ? ctx : context.getApplicationContext();
@@ -105,8 +86,6 @@ public class AudioAnalyzer {
             startMic();
             return;
         }
-        // Visualizer 可能构造成功但永不回调（Android 14 对 session 0 的限制），
-        // 用看门狗兜底切到麦克风
         Thread wd = new Thread(() -> {
             try { Thread.sleep(2000L); } catch (InterruptedException e) { return; }
             if (running && lastDataMs == 0L) {
@@ -125,7 +104,6 @@ public class AudioAnalyzer {
         stopMic();
     }
 
-    // ==================== 采集链路 A：Visualizer ====================
 
     private boolean startVisualizer() {
         try {
@@ -187,7 +165,6 @@ public class AudioAnalyzer {
         }
     }
 
-    // ==================== 采集链路 B：麦克风 ====================
 
     private boolean hasMicPermission() {
         return ctx != null
@@ -270,7 +247,6 @@ public class AudioAnalyzer {
         if (t != null) t.interrupt();
     }
 
-    /** 原地迭代式 radix-2 FFT，长度必须为 2 的幂。 */
     private void fft(float[] re, float[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {
@@ -306,14 +282,7 @@ public class AudioAnalyzer {
         }
     }
 
-    // ==================== 信号处理（共用） ====================
 
-    /**
-     * @param mag       各频点幅值
-     * @param n         频点数
-     * @param isVisualizer true 表示幅值来自 Visualizer（8bit、已归一化），
-     *                     false 表示来自麦克风 PCM（需按 FFT 长度归一化）
-     */
     private void processSpectrum(float[] mag, int n, boolean isVisualizer) {
         if (n < 4) return;
 
@@ -331,7 +300,7 @@ public class AudioAnalyzer {
             float amp = avgMag / scale;
             float db = (float) (20.0 * Math.log10(amp + 1e-6));
             float v = clamp01((db + 62f) / 62f);
-            v *= 1.0f + 0.9f * (b / (float) (BANDS - 1)); // 高频补偿
+            v *= 1.0f + 0.9f * (b / (float) (BANDS - 1)); 
             v = clamp01(v);
 
             float prev = bands[b];
@@ -371,14 +340,12 @@ public class AudioAnalyzer {
     }
 
     private void onLevelSample(float rms) {
-        // AGC：峰值上冲快、回落慢，保证任意音量下 level 都能铺满 0..1
         if (rms > agcPeak) agcPeak = agcPeak * 0.85f + rms * 0.15f;
         else agcPeak = agcPeak * 0.995f + rms * 0.005f;
 
         float peak = Math.max(0.06f, agcPeak);
         float norm = Math.min(1.6f, rms / peak);
 
-        // 上升快、下降慢：鼓点立刻亮起，衰减留余韵
         float t = level;
         if (norm > t) t = t * 0.25f + norm * 0.75f;
         else t = t * 0.82f + norm * 0.18f;
@@ -396,7 +363,6 @@ public class AudioAnalyzer {
         emit();
     }
 
-    /** 对数分频边界，跳过直流分量。 */
     private int binOf(int band, int n) {
         double minF = 1.0;
         double maxF = n - 1.0;
@@ -404,7 +370,6 @@ public class AudioAnalyzer {
         return Math.max(1, Math.min(n - 1, (int) Math.round(f)));
     }
 
-    // ==================== 节拍 ====================
 
     private void pushEnergy(float e) {
         energyHistory[historyIdx] = e;
@@ -426,7 +391,6 @@ public class AudioAnalyzer {
         }
         var /= historyFilled;
 
-        // 方差小 → 阈值抬高（避免平稳段落误触发）
         double threshold = BEAT_C * avg + BEAT_VAR_K / (var * 1000.0 + 1.0) + 0.006;
 
         long now = SystemClock.uptimeMillis();
@@ -457,7 +421,6 @@ public class AudioAnalyzer {
         }
     }
 
-    // ==================== 输出 ====================
 
     private void emit() {
         Listener l = listener;

@@ -18,7 +18,6 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 主题预览背景：原样显示视频首帧缩略图，不叠加滤镜；仅样式卡片可单独绘制贴边光晕示意。 */
 public class ThemePreviewView extends View {
 
     private static Bitmap builtinThumb;
@@ -39,13 +38,11 @@ public class ThemePreviewView extends View {
         invalidate();
     }
 
-    /** 为样式卡片绘制静态贴边同心柔光示意，无需动画帧循环。 */
     public void setEdgeGlow(int[] cs) {
         edgeColors = cs == null || cs.length < 2 ? null : cs.clone();
         invalidate();
     }
 
-    /** 按主题的视频源选择首帧缩略图：内置主题用资源，自建主题找同目录 thumb.jpg。 */
     public void setTheme(ThemeItem t) {
         if (t == null) return;
         setThumbnail(resolveThumbnail(getContext(), t));
@@ -57,7 +54,6 @@ public class ThemePreviewView extends View {
         if (p == null || p.isEmpty() || (!asset && !new File(p).isFile())) {
             return builtinThumb(ctx);
         }
-        // 内置虚拟路径没有磁盘文件与主题包 thumb.jpg，直接解码对应 asset 视频首帧
         if (!asset && t.id != null && !t.id.isEmpty()) {
             File f = new File(ThemeStore.THEMES_DIR,
                     t.id.replaceAll("[^a-zA-Z0-9_-]", "_") + File.separator + "thumb.jpg");
@@ -69,7 +65,6 @@ public class ThemePreviewView extends View {
         return videoThumb(ctx, p);
     }
 
-    /** 本地视频或内置 assets 首帧缩略图，按路径缓存，避免反复解码。 */
     private static Bitmap videoThumb(Context ctx, String path) {
         if (path == null || path.isEmpty()) return null;
         Bitmap cached = videoThumbs.get(path);

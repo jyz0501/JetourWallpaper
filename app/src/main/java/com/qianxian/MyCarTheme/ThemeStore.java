@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** 主题库：内置主题清单 + 我的主题持久化 + 一键应用与主题包导入导出。 */
 public final class ThemeStore {
 
     public static final String CATEGORY_ALL = "all";
@@ -33,7 +32,6 @@ public final class ThemeStore {
 
     public static final String THEMES_DIR = "/sdcard/Movies/jetour_themes";
 
-    /** videoPath=null，由 builtin(ctx) 按顺序绑定本地视频。 */
     private static final ThemeItem[] BUILTIN = {
             new ThemeItem("siri", "星云 Siri", CATEGORY_VIDEO,
                     "粉紫 → 蓝青向内柔光 · 12 圈同心渐变 · 呼吸脉动",
@@ -187,7 +185,6 @@ public final class ThemeStore {
         return jo;
     }
 
-    /** 将混搭主题保存到 /sdcard/Movies/jetour_themes/<id>/theme.json。 */
     public static boolean saveMine(ThemeItem t) {
         if (t.id == null || t.id.isEmpty()) t.id = "custom_" + System.currentTimeMillis();
         t.category = CATEGORY_MINE;
@@ -210,7 +207,6 @@ public final class ThemeStore {
         return cfg.exists() && cfg.delete();
     }
 
-    /** 读取当前生效的配置（用于混搭工作台初始状态）。 */
     public static ThemeItem current(Context ctx) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
         WallpaperConfig.State cfg = WallpaperConfig.read();
@@ -236,7 +232,6 @@ public final class ThemeStore {
         return t;
     }
 
-    /** 应用主题：写统一配置与全部流光偏好，launcher 侧自动热重载。 */
     public static boolean apply(Context ctx, ThemeItem t, boolean videoEnabled) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
         prefs.edit()

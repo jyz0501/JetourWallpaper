@@ -6,7 +6,6 @@
     android:background="#FF0C0C0C"
     android:orientation="vertical">
 
-    <!-- 顶栏 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="72dp"
@@ -63,7 +62,6 @@
         android:layout_height="1dp"
         android:background="#FF1E1E24" />
 
-    <!-- 主体：主题网格 + 当前配置 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

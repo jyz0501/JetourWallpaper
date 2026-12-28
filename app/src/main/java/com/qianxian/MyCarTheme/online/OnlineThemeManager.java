@@ -19,13 +19,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/**
- * 在线主题资源管理器：配置持久化、提供方注册、异步拉取与本地缓存。
- *
- * 开放给宿主或第三方平台的两种接入方式：
- *   1) 配置文件 /sdcard/Movies/mycartheme_online.json 指定 endpoint / headers；
- *   2) 代码中调用 {@link #registerProvider(OnlineThemeProvider)} 注入自定义实现。
- */
 public final class OnlineThemeManager {
 
     public static final String CONFIG_PATH = "/sdcard/Movies/mycartheme_online.json";
@@ -44,7 +37,6 @@ public final class OnlineThemeManager {
         return INSTANCE;
     }
 
-    /** 注册自定义资源提供方，传入 null 可恢复默认 HTTP/JSON 提供方。 */
     public void registerProvider(OnlineThemeProvider provider) {
         customProvider = provider;
     }
@@ -82,7 +74,6 @@ public final class OnlineThemeManager {
         }
     }
 
-    /** 异步拉取在线主题清单，回调始终在主线程。 */
     public void refreshAsync(Consumer<RefreshResult> callback) {
         executor.execute(() -> {
             RefreshResult res = new RefreshResult();
@@ -104,7 +95,6 @@ public final class OnlineThemeManager {
         });
     }
 
-    /** 异步下载视频与图片资源并保存为本地主题，回调始终在主线程。 */
     public void downloadAsync(OnlineTheme theme, Consumer<ThemeItem> onDone,
                               Consumer<String> onError) {
         executor.execute(() -> {
@@ -120,7 +110,6 @@ public final class OnlineThemeManager {
         });
     }
 
-    /** 同步下载并落地为可应用主题；供外部平台或集成方直接调用。 */
     public ThemeItem downloadNow(OnlineThemeProvider provider, OnlineTheme theme) throws Exception {
         File dir = new File(config.cacheDir, theme.safeId());
         if (!dir.exists() && !dir.mkdirs()) {
@@ -132,14 +121,12 @@ public final class OnlineThemeManager {
         try {
             provider.downloadImage(theme, thumb);
         } catch (Throwable ignored) {
-            // 图片资源缺失时由 ThemePreviewView 自动回退到视频首帧
         }
         ThemeItem item = theme.toThemeItem(video.getAbsolutePath());
         ThemeStore.saveMine(item);
         return item;
     }
 
-    /** 在线主题清单拉取结果。 */
     public static final class RefreshResult {
         public boolean ok;
         public String providerName;
@@ -147,7 +134,6 @@ public final class OnlineThemeManager {
         public List<OnlineTheme> themes;
     }
 
-    /** 在线接口配置：/sdcard/Movies/mycartheme_online.json。 */
     public static final class Config {
         public boolean enabled = true;
         public String endpoint = "";

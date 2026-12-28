@@ -21,8 +21,6 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            // 不在 gradle 内签名，构建 unsigned release 后用 apksigner
-            // 以 platform.pk8 + platform.x509.pem 完成平台签名
             signingConfig null
         }
     }
@@ -32,8 +30,6 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    // 统一打包文件名格式：应用名_版本号_日期_AOSP-Platform.apk
-    // 例：MyCarTheme_3.0_20261111_AOSP-Platform.apk
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
             def appName = "MyCarTheme"

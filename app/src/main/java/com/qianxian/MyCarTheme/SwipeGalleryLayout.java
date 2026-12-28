@@ -5,7 +5,6 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
 
-/** 主题根布局：拦截横向拖动以切换主题，不拦截子控件的单击。 */
 public class SwipeGalleryLayout extends FrameLayout {
 
     private static final int TOUCH_SLOP = 28;

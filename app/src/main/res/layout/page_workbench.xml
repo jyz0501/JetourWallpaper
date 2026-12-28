@@ -6,7 +6,6 @@
     android:background="#FF0C0C0C"
     android:orientation="vertical">
 
-    <!-- 顶栏 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="68dp"
@@ -63,7 +62,6 @@
         android:layout_height="1dp"
         android:background="#FF1E1E24" />
 
-    <!-- 主体：左单屏滚动设置区 + 右实时预览 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -86,7 +84,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-            <!-- ① 视频大卡片网格 -->
             <LinearLayout
                 android:id="@+id/wbPanelVideo"
                 android:layout_width="match_parent"
@@ -161,7 +158,6 @@
                 android:layout_marginBottom="20dp"
                 android:background="#FF1E1E24" />
 
-            <!-- ② 流光样式可视化网格 -->
             <LinearLayout
                 android:id="@+id/wbPanelStyle"
                 android:layout_width="match_parent"
@@ -225,7 +221,6 @@
                 android:layout_marginBottom="20dp"
                 android:background="#FF1E1E24" />
 
-            <!-- ③ 叠加效果与柔光参数 -->
             <LinearLayout
                 android:id="@+id/wbPanelTune"
                 android:layout_width="match_parent"
@@ -298,7 +293,6 @@
                         android:textColor="#FF9B9BA9"
                         android:textSize="11sp" />
 
-                    <!-- 向内宽度 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -332,7 +326,6 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- 流光速度 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -365,7 +358,6 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <!-- 灵敏度 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -398,7 +390,6 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- 亮度 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -435,7 +426,6 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- 右侧实时预览 -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"

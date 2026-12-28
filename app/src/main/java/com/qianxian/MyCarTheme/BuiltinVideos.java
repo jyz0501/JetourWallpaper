@@ -6,15 +6,10 @@ import android.content.res.AssetFileDescriptor;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 内置壁纸：直接引用 APK assets 中的视频，不释放到 /sdcard。
- * 视频源列表优先展示内置壁纸，其次才是 /sdcard/Movies 下的本地视频。
- */
 public final class BuiltinVideos {
 
     public static final String PREFIX = "asset:";
 
-    /** assets 路径 -> 展示名称。 */
     private static final String[][] ENTRIES = {
             { "builtin/snow.mp4", "下雪" },
             { "builtin/forest.mp4", "宁静-山林" }

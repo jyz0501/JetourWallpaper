@@ -7,7 +7,6 @@ import com.qianxian.MyCarTheme.ThemeStore;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 在线主题条目：描述第三方平台提供的视频与图片资源及流光参数。 */
 public class OnlineTheme {
 
     public String id;
@@ -89,7 +88,6 @@ public class OnlineTheme {
         return jo;
     }
 
-    /** 转换成本地可应用的主题条目。缩略图放在同 id 目录的 thumb.jpg 时自动被预览识别。 */
     public ThemeItem toThemeItem(String localVideoPath) {
         ThemeItem item = new ThemeItem();
         item.id = safeId();

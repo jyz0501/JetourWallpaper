@@ -8,12 +8,6 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
-/**
- * 音乐可视化类效果渲染器：频谱柱、环形频谱、波形示波、粒子律动。
- *
- * 所有效果沿屏幕边缘展开，不遮挡桌面中部内容与 widget；不使用点状亮珠，
- * 以柔光条带、连续曲线与切向光带呈现随音乐起伏的视觉反馈。
- */
 public final class MusicVisualRenderer {
 
     private static final int STREAK_COUNT = 36;
@@ -48,7 +42,6 @@ public final class MusicVisualRenderer {
         }
     }
 
-    /** 接收一帧音频特征（UI 线程调用，idle 时传 0 与 null）。 */
     public void setAudio(float level, float beat, float bass, float mid, float treble,
                          float hue, float[] bands, float sensitivity, long now) {
         long dt = lastTs == 0L ? 33L : Math.min(120L, now - lastTs);
@@ -68,7 +61,6 @@ public final class MusicVisualRenderer {
             smooth[i] += (target - smooth[i]) * (target > smooth[i] ? atk : rel);
             peaks[i] = Math.max(smooth[i], peaks[i] - sec * 0.55f);
         }
-        // 低频 / 中频 / 高频轻微补偿，让不同曲风都有明显层次
         boost(0, 4, bass * 0.25f * gain);
         boost(4, 11, mid * 0.15f * gain);
         boost(11, smooth.length, treble * 0.20f * gain);
@@ -126,7 +118,6 @@ public final class MusicVisualRenderer {
         currentStyle = style;
     }
 
-    /** 频谱柱：沿上下边缘对称生长的柔和频带柱，带缓慢回落的峰值线。 */
     private void drawSpectrum(Canvas canvas, float w, float h, float d, float master) {
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(edgeShader(w, Math.min(1f, master)));
@@ -157,7 +148,6 @@ public final class MusicVisualRenderer {
         paint.setShader(null);
     }
 
-    /** 环形频谱：沿屏幕四边构成贴边环，频段能量以法向光条向环内伸展。 */
     private void drawRadial(Canvas canvas, float w, float h, float d, float master,
                             boolean reduceMotion) {
         float inset = Math.max(6f, d * 0.14f);
@@ -189,7 +179,6 @@ public final class MusicVisualRenderer {
         paint.setShader(null);
     }
 
-    /** 按周长比例求贴边环上的点与指向屏幕内部的法向量。 */
     private void perimeterPoint(float t, float w, float h, float inset) {
         float hw = Math.max(1f, w - inset * 2f);
         float hh = Math.max(1f, h - inset * 2f);
@@ -214,7 +203,6 @@ public final class MusicVisualRenderer {
         }
     }
 
-    /** 波形示波：上下边缘的三层连续柔光曲线，振幅随音量与鼓点起伏。 */
     private void drawWave(Canvas canvas, float w, float h, float d, float master,
                           float speed, boolean reduceMotion) {
         paint.setStyle(Paint.Style.STROKE);
@@ -249,7 +237,6 @@ public final class MusicVisualRenderer {
         paint.setShader(null);
     }
 
-    /** 粒子律动：沿屏幕四边切向漂移的音频能量光带，鼓点瞬间增亮加速。 */
     private void drawParticles(Canvas canvas, float w, float h, float d, float master,
                                float speed, boolean reduceMotion, float sec) {
         paint.setStyle(Paint.Style.STROKE);

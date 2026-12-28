@@ -57,7 +57,6 @@ public class OverlayService extends Service {
     private AudioAnalyzer audioAnalyzer;
     private SharedPreferences prefs;
 
-    /** 主题商城应用主题后写 flow_* 偏好，运行中的悬浮流光窗口据此实时热重载。 */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (sp, key) -> {
                 if (key == null) return;
@@ -87,7 +86,6 @@ public class OverlayService extends Service {
 
     private LogcatWatcher logcatWatcher;
 
-    /** 车机桌面不存在（例如装在普通手机上测试）时，放宽为一直显示，否则叠加层永远不可见。 */
     private volatile boolean launcherInstalled = true;
 
     private String lastTopPkg = "";
@@ -112,7 +110,6 @@ public class OverlayService extends Service {
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         startFlowLight();
-        // 齿轮按钮与流光层同级且后添加，保证 Z 序始终位于流光之上
         addSettingsButton();
         handler.post(poller);
     }
@@ -133,7 +130,6 @@ public class OverlayService extends Service {
 
     
 
-    /** 流光层 z 序置顶：按系统窗口层级从高到低尝试，覆盖状态栏、导航栏与其他窗口。 */
     private void addFlowOverlay() {
         if (wm == null || flowAdded) return;
 
@@ -143,10 +139,10 @@ public class OverlayService extends Service {
         int screenH = dm.heightPixels;
 
         int[] topTypes = new int[] {
-                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        // 2010 最高层
-                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,      // 2006 状态栏/导航栏之上
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, // 2038 应用之上
-                2004                                              // TYPE_KEYGUARD 兜底
+                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        
+                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,      
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, 
+                2004                                              
         };
         FrameLayout container = new FrameLayout(this);
         container.setLayoutParams(new FrameLayout.LayoutParams(screenW, screenH));
@@ -215,7 +211,6 @@ public class OverlayService extends Service {
         Log.i(TAG, "FlowLight started (top-level window)");
     }
 
-    /** 将当前全部流光偏好一次性应用到悬浮窗口，启动与偏好变更共用。 */
     private void applyFlowPrefs(AudioVisualizerView view) {
         if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(this);
         float density = getResources().getDisplayMetrics().density;
@@ -426,8 +421,6 @@ public class OverlayService extends Service {
             return;
         }
 
-        // 桌面视频由 launcher 按统一配置渲染（含桌面 widget），叠加层视频默认关闭，
-        // 仅在显式打开 overlay_video_enabled 时才创建独立视频叠加窗口（会盖住 widget）。
         boolean overlayVideoEnabled = PreferenceManager.getDefaultSharedPreferences(this)
                 .getBoolean("overlay_video_enabled", false);
         if (!overlayVideoEnabled) {
@@ -520,13 +513,12 @@ public class OverlayService extends Service {
         });
     }
 
-    /** 设置齿轮按钮 Z 序置顶：与流光层同级的最高窗口类型，且在其之后添加。 */
     private void addSettingsButton() {
         if (wm == null) return;
         int[] topTypes = new int[] {
-                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        // 2010 最高层
-                WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,        // 2007 兼容兜底
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY  // 2038 普通叠加层
+                WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,        
+                WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,        
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY  
         };
 
         int size = dp(36);
@@ -624,7 +616,6 @@ public class OverlayService extends Service {
             lp.type = t;
             try {
                 wm.addView(btn, lp);
-                // 归一化窗口坐标系，确保后续拖拽与保存的可见坐标一致
                 wm.updateViewLayout(btn, lp);
                 settingsButton = btn;
                 settingsButton.setAlpha(0f);

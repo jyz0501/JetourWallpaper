@@ -192,7 +192,6 @@ public class PatchService extends Service {
         if (pager == null || !(pager.getParent() instanceof ViewGroup)) return;
         ViewGroup p = (ViewGroup) pager.getParent();
         int idx = p.indexOfChild(pager);
-        // 复用同一父容器中已存在的 TextureView，并清理重复实例（重启/热升级场景）
         TextureView existing = null;
         for (int i = p.getChildCount() - 1; i >= 0; i--) {
             if (p.getChildAt(i) instanceof TextureView) {

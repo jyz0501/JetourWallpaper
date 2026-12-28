@@ -55,11 +55,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * 主题商城主界面：
- *   - 共享多分类 Rail + 4 页容器（推荐主题 / 分类浏览 / 混搭工作台 / 我的主题）
- *   - 保留视频源浏览、流光参数、启停悬浮服务与运行时权限申请能力
- */
 public class MainActivity extends AppCompatActivity {
 
     private static final int PAGE_GALLERY = 0;
@@ -104,14 +99,12 @@ public class MainActivity extends AppCompatActivity {
     private Runnable pendingAudioStart;
     private final List<AudioVisualizerView> visualizers = new ArrayList<>();
 
-    // 外壳
     private FrameLayout pageContainer;
     private final Map<Integer, MaterialButton> railButtons = new HashMap<>();
     private final View[] pages = new View[5];
     private int currentPage = PAGE_GALLERY;
     private String currentCategory = ThemeStore.CATEGORY_ALL;
 
-    // 共享状态
     private boolean videoEnabled = true;
     private boolean flowEnabled = true;
     private boolean autoBgEffects = true;
@@ -121,7 +114,6 @@ public class MainActivity extends AppCompatActivity {
     private String chosenVideoPath = "";
     private boolean syncingWorkbench = false;
 
-    // 页 1：主题
     private ThemePreviewView galleryBg;
     private AudioVisualizerView galleryGlow;
     private TextView galleryCounter;
@@ -134,7 +126,6 @@ public class MainActivity extends AppCompatActivity {
     private List<ThemeItem> galleryItems = new ArrayList<>();
     private int galleryIndex = 0;
 
-    // 页 2：分类浏览
     private RecyclerView catalogList;
     private ThemePreviewView catalogPreview;
     private AudioVisualizerView catalogGlow;
@@ -146,7 +137,6 @@ public class MainActivity extends AppCompatActivity {
     private ThemeItem catalogSelected;
     private final CatalogAdapter catalogAdapter = new CatalogAdapter();
 
-    // 页 3：混搭工作台（单屏滚动）
     private ScrollView wbScroll;
     private MaterialButton wbBrowse;
     private RecyclerView wbVideoList;
@@ -170,7 +160,6 @@ public class MainActivity extends AppCompatActivity {
     private ThemePreviewView wbPreview;
     private AudioVisualizerView wbGlow;
 
-    // 页 4：我的主题
     private RecyclerView mineGrid;
     private ThemePreviewView mineCurrentPreview;
     private TextView mineCurrentName;
@@ -179,7 +168,6 @@ public class MainActivity extends AppCompatActivity {
     private List<ThemeItem> mineItems = new ArrayList<>();
     private final MineAdapter mineAdapter = new MineAdapter();
 
-    // 页 5：在线主题（开放资源接口）
     private RecyclerView onlineList;
     private TextView onlineStatus;
     private List<OnlineTheme> onlineItems = new ArrayList<>();
@@ -199,8 +187,6 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
 
-        // 悬浮流光服务常驻，应用主题时通过 flow_* 偏好热重载；
-        // 悬浮视频窗口默认关闭（由 launcher 内嵌桥接渲染），不会重复显示。
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         density = getResources().getDisplayMetrics().density;
         runMigrations();
@@ -245,14 +231,12 @@ public class MainActivity extends AppCompatActivity {
         ensurePermissionsThen(() -> analyzer.start(this));
     }
 
-    /** 进入设置前台：临时停止桌面视频与悬浮流光，避免与界面预览重叠。 */
     private void pauseDesktopEffects() {
         stopService(new Intent(this, OverlayService.class));
         WallpaperConfig.write(false, WallpaperConfig.toConfigPath(chosenVideoPath),
                 WallpaperConfig.DEFAULT_PAGE);
     }
 
-    /** 切到后台：按当前开关状态恢复桌面视频与悬浮流光。 */
     private void resumeDesktopEffects() {
         WallpaperConfig.State cfg = WallpaperConfig.read();
         if (videoEnabled && !cfg.enabled) {
@@ -307,7 +291,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== 外壳与导航 ====================
 
     private void initShell() {
         pageContainer = findViewById(R.id.pageContainer);
@@ -385,7 +368,6 @@ public class MainActivity extends AppCompatActivity {
         return "推荐主题";
     }
 
-    // ==================== 页 1：全屏沉浸主题 ====================
 
     private void initGallery() {
         pages[PAGE_GALLERY] = inflatePage(R.layout.page_gallery);
@@ -482,7 +464,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== 页 2：分类浏览 ====================
 
     private void initCatalog() {
         pages[PAGE_CATALOG] = inflatePage(R.layout.page_catalog);
@@ -590,7 +571,6 @@ public class MainActivity extends AppCompatActivity {
         @Override public int getItemCount() { return catalogItems.size(); }
     }
 
-    // ==================== 页 3：混搭工作台 ====================
 
     private void initWorkbench() {
         pages[PAGE_WORKBENCH] = inflatePage(R.layout.page_workbench);
@@ -685,7 +665,6 @@ public class MainActivity extends AppCompatActivity {
         }, null);
     }
 
-    /** 按「音乐可视化类 / 流光边框类」两组构建样式卡片。 */
     private void buildStyleGroups() {
         wbStyleGroups.removeAllViews();
         styleCards.clear();
@@ -763,7 +742,6 @@ public class MainActivity extends AppCompatActivity {
         syncingWorkbench = false;
     }
 
-    /** 视频卡片网格按实测单行高度全高展开，整个工作台由外层 ScrollView 单屏滚动。 */
     private void expandWorkbenchLists() {
         sizeWorkbenchList(wbVideoList, wbVideoAdapter.getItemCount(), 4, 80);
     }
@@ -794,7 +772,6 @@ public class MainActivity extends AppCompatActivity {
         return item.getMeasuredHeight();
     }
 
-    /** 栏目开关状态同步到全部设置条目的置灰与可操作性。 */
     private void applyWorkbenchSwitches() {
         boolean prev = syncingWorkbench;
         syncingWorkbench = true;
@@ -928,7 +905,6 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    // ==================== 页 4：我的主题 ====================
 
     private void initMine() {
         pages[PAGE_MINE] = inflatePage(R.layout.page_mine);
@@ -1085,9 +1061,7 @@ public class MainActivity extends AppCompatActivity {
         @Override public int getItemCount() { return mineItems.size() + 1; }
     }
 
-    // ==================== 主题应用与配置 ====================
 
-    /** 删除自建主题并同步刷新「我的主题」与「所有主题」两页。 */
     private void confirmDeleteTheme(ThemeItem t) {
         if (t == null || t.builtin) return;
         new MaterialAlertDialogBuilder(this)
@@ -1209,7 +1183,6 @@ public class MainActivity extends AppCompatActivity {
                 && TextUtils.equals(t.videoPath, applied.videoPath);
     }
 
-    // ==================== 预览渲染同步 ====================
 
     private void registerVisualizer(AudioVisualizerView v) {
         visualizers.add(v);
@@ -1232,7 +1205,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== 通用控件与文件浏览 ====================
 
     private static MaterialButton makeChip(Context ctx, String text) {
         MaterialButton chip = new MaterialButton(ctx, null, R.style.Widget_Jetour_Button_Rounded);
@@ -1372,7 +1344,6 @@ public class MainActivity extends AppCompatActivity {
                 .equals(dir.getAbsolutePath());
     }
 
-    /** 车机 system uid 默认已具备权限；手机版按需申请录音与悬浮窗权限。 */
     private void ensurePermissionsThen(Runnable onGranted) {
         boolean needMic = checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED;
@@ -1436,7 +1407,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== 页 5：在线主题（开放资源接口） ====================
 
     private void initOnline() {
         pages[PAGE_ONLINE] = inflatePage(R.layout.page_online);

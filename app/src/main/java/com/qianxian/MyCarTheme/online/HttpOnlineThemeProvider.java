@@ -15,12 +15,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 通用 HTTP/JSON 在线主题提供方。
- *
- * 只要第三方平台按 README 中的 JSON 契约返回主题清单，并将 videoUrl / imageUrl
- * 指向可直接 GET 的 MP4 与图片资源，即可通过配置 endpoint 接入，无需重新编译。
- */
 public class HttpOnlineThemeProvider implements OnlineThemeProvider {
 
     private final String endpoint;

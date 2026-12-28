@@ -191,7 +191,7 @@ def vision_analyze(
                     "metrics": dict(bridge.metrics),
                     "overlay": dict(bridge.overlay),
                 }
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}",
                     "metrics": dict(bridge.metrics), "overlay": dict(bridge.overlay)}
 
