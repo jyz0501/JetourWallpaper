@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.qianxian.launcherpatch"
+    package="com.qianxian.launcherpatch.plugin"
     android:sharedUserId="android.uid.system"
-    android:versionCode="102"
-    android:versionName="1.0.2">
+    android:versionCode="104"
+    android:versionName="1.0.4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
     <application
         android:process="com.autolink.launcher"

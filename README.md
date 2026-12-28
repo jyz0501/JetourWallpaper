@@ -7,7 +7,7 @@
 - 项目名：`MyCarTheme`
 - 应用名：`麦咖主题`
 - 包名：`com.qianxian.MyCarTheme`
-- 版本：`1.2.9`（versionCode 129）
+- 版本：`1.2.10`（versionCode 130）
 - 最低 SDK：26（Android 8.0），编译/目标 SDK：34
 - 开源协议：[MIT](LICENSE)
 
@@ -63,17 +63,18 @@ LICENSE                               MIT 开源协议全文
 
 ## 桌面壁纸同进程插件
 
-`tools/launcher_patch_plugin/` 是一个约 20KB 的平台签名系统插件（`com.qianxian.launcherpatch`），声明 `android:sharedUserId="android.uid.system"` 与 `android:process="com.autolink.launcher"`，因此**运行在桌面进程内部**，无需修改 429MB 的 `ALLauncher.apk`。插件把全屏 `TextureView` 插入桌面 `ConstraintLayout` 中 `wallpaperPager` 之后、卡片容器 `HorizontalNavLayouts` 之前：视频全屏铺满、无裁切无抠洞，原桌面悬浮卡片及自动滚动/拖拽始终自然位于视频之上。
+`tools/launcher_patch_plugin/` 是一个约 20KB 的平台签名系统插件（`com.qianxian.launcherpatch.plugin`，1.0.4），声明 `android:sharedUserId="android.uid.system"` 与 `android:process="com.autolink.launcher"`，因此**运行在桌面进程内部**，无需修改 429MB 的 `ALLauncher.apk`。插件把全屏 `TextureView` 插入桌面 `ConstraintLayout` 中 `wallpaperPager` 之后、卡片容器 `HorizontalNavLayouts` 之前：视频全屏铺满、无裁切无抠洞，原桌面悬浮卡片及自动滚动/拖拽始终自然位于视频之上。
 
 构建与安装：
 
 ```bash
-bash tools/launcher_patch_plugin/build.sh 1.0.0
-adb push dist/LauncherPatchPlugin_1.0.0_<日期>_AOSP-Platform.apk /data/local/tmp/launcherpatch.apk
+bash tools/launcher_patch_plugin/build.sh 1.0.4
+adb shell pm uninstall com.qianxian.launcherpatch
+adb push dist/LauncherPatchPlugin_1.0.4_<日期>_AOSP-Platform.apk /data/local/tmp/launcherpatch.apk
 adb shell pm install -r /data/local/tmp/launcherpatch.apk
 ```
 
-麦咖主题在 `onCreate`、开机广播及每次写入壁纸配置后自动拉起 `com.qianxian.launcherpatch/.PatchService`，插件按配置 `mtime` 热重载。插件会校验所在进程归属为 `com.autolink.launcher`，避免先于桌面拉起进程。
+推送 `v*` 标签时，GitHub Actions 会自动构建并发布平台签名的主应用与桌面插件 APK。麦咖主题在 `onCreate`、开机广播及每次写入壁纸配置后自动拉起 `com.qianxian.launcherpatch.plugin/.PatchService`，插件按配置 `mtime` 热重载。插件会校验所在进程归属为 `com.autolink.launcher`，避免先于桌面拉起进程。
 
 ## 桌面壁纸配置
 

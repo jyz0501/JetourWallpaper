@@ -16,7 +16,7 @@ public final class WallpaperConfig {
     private static final String TAG = "WallpaperConfig";
     public static final String CONFIG_PATH = "/sdcard/Movies/jetour_wallpaper.json";
     public static final int DEFAULT_PAGE = 0;
-    private static final String PLUGIN_PACKAGE = "com.qianxian.launcherpatch";
+    private static final String PLUGIN_PACKAGE = "com.qianxian.launcherpatch.plugin";
     private static final String PLUGIN_SERVICE = PLUGIN_PACKAGE + ".PatchService";
     private static volatile Context appContext;
 

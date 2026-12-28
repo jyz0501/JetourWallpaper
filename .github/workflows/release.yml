@@ -36,8 +36,13 @@ jobs:
             --v3-signing-enabled false --v4-signing-enabled false \
             --out "$APK" "$APK"
 
+      - name: Build Launcher Patch Plugin (platform-signed)
+        run: bash tools/launcher_patch_plugin/build.sh 1.0.4
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            dist/LauncherPatchPlugin_1.0.4_*.apk
           generate_release_notes: true

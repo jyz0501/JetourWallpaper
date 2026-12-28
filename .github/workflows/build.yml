@@ -25,8 +25,13 @@ jobs:
       - name: Build Release APK (unsigned)
         run: ./gradlew assembleRelease
 
+      - name: Build Launcher Patch Plugin (platform-signed)
+        run: bash tools/launcher_patch_plugin/build.sh 1.0.4
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: apks
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            dist/LauncherPatchPlugin_1.0.4_*.apk

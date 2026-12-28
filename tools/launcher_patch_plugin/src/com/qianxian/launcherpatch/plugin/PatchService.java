@@ -1,4 +1,4 @@
-package com.qianxian.launcherpatch;
+package com.qianxian.launcherpatch.plugin;
 
 import android.app.Activity;
 import android.app.Application;
