@@ -1,6 +1,7 @@
 package com.qianxian.MyCarTheme;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -52,10 +53,12 @@ public class ThemePreviewView extends View {
 
     private static Bitmap resolveThumbnail(Context ctx, ThemeItem t) {
         String p = t.videoPath;
-        if (p == null || p.isEmpty() || !new File(p).isFile()) {
+        boolean asset = BuiltinVideos.isAssetPath(p);
+        if (p == null || p.isEmpty() || (!asset && !new File(p).isFile())) {
             return builtinThumb(ctx);
         }
-        if (t.id != null && !t.id.isEmpty()) {
+        // 内置虚拟路径没有磁盘文件与主题包 thumb.jpg，直接解码对应 asset 视频首帧
+        if (!asset && t.id != null && !t.id.isEmpty()) {
             File f = new File(ThemeStore.THEMES_DIR,
                     t.id.replaceAll("[^a-zA-Z0-9_-]", "_") + File.separator + "thumb.jpg");
             if (f.isFile()) {
@@ -63,17 +66,25 @@ public class ThemePreviewView extends View {
                 catch (Throwable ignored) { }
             }
         }
-        return videoThumb(p);
+        return videoThumb(ctx, p);
     }
 
-    /** 本地视频首帧缩略图，按路径缓存，避免反复解码。 */
-    private static Bitmap videoThumb(String path) {
-        if (path == null || path.isEmpty() || !new File(path).isFile()) return null;
+    /** 本地视频或内置 assets 首帧缩略图，按路径缓存，避免反复解码。 */
+    private static Bitmap videoThumb(Context ctx, String path) {
+        if (path == null || path.isEmpty()) return null;
         Bitmap cached = videoThumbs.get(path);
         if (cached != null) return cached;
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        AssetFileDescriptor afd = null;
         try {
-            mmr.setDataSource(path);
+            if (BuiltinVideos.isAssetPath(path)) {
+                afd = BuiltinVideos.openFd(ctx, path);
+                if (afd == null) return null;
+                mmr.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            } else {
+                if (!new File(path).isFile()) return null;
+                mmr.setDataSource(path);
+            }
             long[] timesUs = {0L, 1_000_000L, 2_000_000L};
             for (long t : timesUs) {
                 Bitmap b = mmr.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
@@ -85,6 +96,9 @@ public class ThemePreviewView extends View {
             }
         } catch (Throwable ignored) { }
         finally {
+            if (afd != null) {
+                try { afd.close(); } catch (Throwable ignored) { }
+            }
             try { mmr.release(); } catch (Throwable ignored) { }
         }
         return null;

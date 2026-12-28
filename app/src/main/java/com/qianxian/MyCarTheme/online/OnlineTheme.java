@@ -21,7 +21,8 @@ public class OnlineTheme {
     public int brightPct = 100;
     public int speedPct = 50;
     public int[] previewColors;
-    public boolean shimmerEnabled;
+    public boolean shimmerEnabled = true;
+    public boolean musicRhythmEnabled;
     public String author;
 
     public static OnlineTheme fromJson(JSONObject jo) {
@@ -32,12 +33,21 @@ public class OnlineTheme {
         t.desc = jo.optString("desc", "");
         t.videoUrl = jo.optString("videoUrl", jo.optString("video", ""));
         t.imageUrl = jo.optString("imageUrl", jo.optString("image", jo.optString("thumb", "")));
-        t.style = jo.optInt("style", AudioVisualizerView.STYLE_SIRI_GLOW);
+        int rawStyle = jo.optInt("style", AudioVisualizerView.STYLE_SIRI_GLOW);
+        t.style = AudioVisualizerView.normalizeStyle(rawStyle);
+        boolean hasRhythmFlag = jo.has("musicRhythmEnabled");
+        t.musicRhythmEnabled = jo.optBoolean("musicRhythmEnabled", false);
+        if (rawStyle == AudioVisualizerView.STYLE_SPECTRUM && !hasRhythmFlag) {
+            t.musicRhythmEnabled = true;
+        }
+        if (rawStyle == AudioVisualizerView.STYLE_SHIMMER && !jo.has("shimmerEnabled")) {
+            t.shimmerEnabled = true;
+        }
         t.widthDp = jo.optInt("widthDp", 12);
         t.sensPct = jo.optInt("sensPct", 50);
         t.brightPct = jo.optInt("brightPct", 100);
         t.speedPct = jo.optInt("speedPct", 50);
-        t.shimmerEnabled = jo.optBoolean("shimmerEnabled", false);
+        t.shimmerEnabled = jo.optBoolean("shimmerEnabled", true);
         t.author = jo.optString("author", "");
         JSONArray cs = jo.optJSONArray("previewColors");
         if (cs != null && cs.length() >= 2) {
@@ -68,6 +78,7 @@ public class OnlineTheme {
             jo.put("brightPct", brightPct);
             jo.put("speedPct", speedPct);
             jo.put("shimmerEnabled", shimmerEnabled);
+            jo.put("musicRhythmEnabled", musicRhythmEnabled);
             if (author != null) jo.put("author", author);
             if (previewColors != null && previewColors.length >= 2) {
                 JSONArray cs = new JSONArray();
@@ -93,6 +104,7 @@ public class OnlineTheme {
         item.speedPct = speedPct;
         item.previewColors = previewColors == null ? null : previewColors.clone();
         item.shimmerEnabled = shimmerEnabled;
+        item.musicRhythmEnabled = musicRhythmEnabled;
         item.builtin = false;
         return item;
     }

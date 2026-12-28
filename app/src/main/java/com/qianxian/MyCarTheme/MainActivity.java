@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,6 +24,7 @@ import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -72,6 +74,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREF_FLOW_STYLE = "flow_style";
     private static final String PREF_SHIMMER_ENABLED = "flow_shimmer_enabled";
     private static final String PREF_SHIMMER_MIGRATED = "flow_shimmer_extracted_migrated";
+    private static final String PREF_MUSIC_RHYTHM_ENABLED = "flow_music_rhythm_enabled";
+    private static final String PREF_MUSIC_RHYTHM_MIGRATED = "flow_music_rhythm_extracted_migrated";
     private static final String PREF_FLOW_BRIGHTNESS = "flow_brightness_pct";
     private static final String PREF_FLOW_SPEED = "flow_speed_pct";
     private static final String PREF_VIDEO_ENABLED = "video_enabled";
@@ -79,25 +83,19 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQ_AUDIO_PERM = 1001;
 
-    private static final String[] STYLE_NAMES = {
-            "音乐律动", "彩虹流动", "单色呼吸", "双色彩带", "极光", "霓虹", "赛博",
-            "流光", "泛光", "Siri 流光", "Gemini 流光"
+    private static final String[] STYLE_GROUP_NAMES = { "音乐可视化类", "流光边框类" };
+    private static final String[][] STYLE_GROUP_LABELS = {
+            { "频谱柱", "环形频谱", "波形示波", "粒子律动" },
+            { "单色呼吸", "多色呼吸", "Siri 流光" }
     };
-    private static final int[] STYLE_VALUES = {
-            AudioVisualizerView.STYLE_SPECTRUM,
-            AudioVisualizerView.STYLE_RAINBOW,
-            AudioVisualizerView.STYLE_SINGLE,
-            AudioVisualizerView.STYLE_DUAL,
-            AudioVisualizerView.STYLE_AURORA,
-            AudioVisualizerView.STYLE_NEON,
-            AudioVisualizerView.STYLE_CYBER,
-            AudioVisualizerView.STYLE_FLOWING,
-            AudioVisualizerView.STYLE_BLOOM,
-            AudioVisualizerView.STYLE_SIRI_GLOW,
-            AudioVisualizerView.STYLE_GEMINI_GLOW
+    private static final int[][] STYLE_GROUP_VALUES = {
+            { AudioVisualizerView.STYLE_VIS_SPECTRUM, AudioVisualizerView.STYLE_VIS_RADIAL,
+                    AudioVisualizerView.STYLE_VIS_WAVE, AudioVisualizerView.STYLE_VIS_PARTICLES },
+            { AudioVisualizerView.STYLE_SINGLE_BREATH, AudioVisualizerView.STYLE_MULTI_BREATH,
+                    AudioVisualizerView.STYLE_SIRI_GLOW }
     };
     private static final String[] GALLERY_CAT_LABELS = {
-            "全屏主题", "视频", "流光", "Siri / Gemini", "扫光", "我的主题"
+            "全屏主题", "视频", "流光", "扫光", "我的主题"
     };
 
     private SharedPreferences prefs;
@@ -154,8 +152,11 @@ public class MainActivity extends AppCompatActivity {
     private RecyclerView wbVideoList;
     private RecyclerView wbStyleList;
     private final WorkbenchVideoAdapter wbVideoAdapter = new WorkbenchVideoAdapter();
-    private final WorkbenchStyleAdapter wbStyleAdapter = new WorkbenchStyleAdapter();
+    private LinearLayout wbStyleGroups;
+    private final List<View> styleCards = new ArrayList<>();
+    private final List<Integer> styleCardValues = new ArrayList<>();
     private MaterialSwitch wbShimmer;
+    private MaterialSwitch wbMusicRhythm;
     private MaterialSwitch wbFlowEnabled;
     private MaterialSwitch wbVideoEnabled;
     private Slider wbWidth;
@@ -187,6 +188,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WallpaperConfig.bind(this);
+        WallpaperConfig.ensureLauncherPlugin(this);
 
         getWindow().setFlags(
                 WindowManager.LayoutParams.FLAG_FULLSCREEN
@@ -210,10 +213,6 @@ public class MainActivity extends AppCompatActivity {
         chosenVideoPath = cfgExists
                 ? WallpaperConfig.fromConfigPath(cfg.videoPath, this)
                 : VideoSource.currentPath(this);
-        if (cfgExists && WallpaperConfig.LEGACY_BUILTIN_VIDEO.equals(cfg.videoPath)) {
-            WallpaperConfig.write(videoEnabled,
-                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
-        }
         VideoSource.setCurrent(this, chosenVideoPath);
         videoItems = VideoSource.list(this);
         ensureVideoItem(chosenVideoPath);
@@ -266,7 +265,8 @@ public class MainActivity extends AppCompatActivity {
     private void runMigrations() {
         int flowStyle = prefs.getInt(PREF_FLOW_STYLE, AudioVisualizerView.STYLE_DEFAULT);
         int widthDp = prefs.getInt(PREF_FLOW_WIDTH, 12);
-        boolean shimmerEnabled = prefs.getBoolean(PREF_SHIMMER_ENABLED, false);
+        boolean shimmerEnabled = prefs.getBoolean(PREF_SHIMMER_ENABLED, true);
+        boolean musicRhythmEnabled = prefs.getBoolean(PREF_MUSIC_RHYTHM_ENABLED, false);
         if (!prefs.contains("flow_style_default_migrated")) {
             flowStyle = AudioVisualizerView.STYLE_DEFAULT;
             prefs.edit().putInt(PREF_FLOW_STYLE, flowStyle)
@@ -285,6 +285,25 @@ public class MainActivity extends AppCompatActivity {
             prefs.edit().putInt(PREF_FLOW_STYLE, flowStyle)
                     .putBoolean(PREF_SHIMMER_ENABLED, shimmerEnabled)
                     .putBoolean(PREF_SHIMMER_MIGRATED, true).apply();
+        }
+        if (!prefs.contains(PREF_MUSIC_RHYTHM_MIGRATED)) {
+            if (flowStyle == AudioVisualizerView.STYLE_SPECTRUM) {
+                flowStyle = AudioVisualizerView.STYLE_FLOWING;
+                musicRhythmEnabled = true;
+            }
+            prefs.edit().putInt(PREF_FLOW_STYLE, flowStyle)
+                    .putBoolean(PREF_MUSIC_RHYTHM_ENABLED, musicRhythmEnabled)
+                    .putBoolean(PREF_MUSIC_RHYTHM_MIGRATED, true).apply();
+        }
+        if (!prefs.contains("flow_shimmer_default_on_migrated")) {
+            shimmerEnabled = true;
+            prefs.edit().putBoolean(PREF_SHIMMER_ENABLED, true)
+                    .putBoolean("flow_shimmer_default_on_migrated", true).apply();
+        }
+        if (!prefs.contains("flow_three_styles_migrated")) {
+            prefs.edit().putInt(PREF_FLOW_STYLE,
+                            AudioVisualizerView.normalizeStyle(flowStyle))
+                    .putBoolean("flow_three_styles_migrated", true).apply();
         }
     }
 
@@ -437,6 +456,7 @@ public class MainActivity extends AppCompatActivity {
         addBadge(galleryBadges, "视频 + 流光", false);
         addBadge(galleryBadges, "向内 " + t.widthDp + "dp", false);
         if (t.shimmerEnabled) addBadge(galleryBadges, "叠加扫光", true);
+        if (t.musicRhythmEnabled) addBadge(galleryBadges, "音乐律动", true);
 
         StringBuilder sb = new StringBuilder();
         sb.append("视频：").append(videoLabel(t.videoPath)).append("\n");
@@ -577,8 +597,9 @@ public class MainActivity extends AppCompatActivity {
         wbScroll = findViewById(R.id.wbScroll);
         wbBrowse = findViewById(R.id.wbBrowse);
         wbVideoList = findViewById(R.id.wbVideoList);
-        wbStyleList = findViewById(R.id.wbStyleList);
+        wbStyleGroups = findViewById(R.id.wbStyleGroups);
         wbShimmer = findViewById(R.id.wbShimmer);
+        wbMusicRhythm = findViewById(R.id.wbMusicRhythm);
         wbFlowEnabled = findViewById(R.id.wbFlowEnabled);
         wbVideoEnabled = findViewById(R.id.wbVideoEnabled);
         wbWidth = findViewById(R.id.wbWidth);
@@ -604,9 +625,7 @@ public class MainActivity extends AppCompatActivity {
         wbVideoList.setLayoutManager(new GridLayoutManager(this, 4));
         wbVideoList.addItemDecoration(decoration);
         wbVideoList.setAdapter(wbVideoAdapter);
-        wbStyleList.setLayoutManager(new GridLayoutManager(this, 6));
-        wbStyleList.addItemDecoration(decoration);
-        wbStyleList.setAdapter(wbStyleAdapter);
+        buildStyleGroups();
         expandWorkbenchLists();
         wbVideoList.post(this::expandWorkbenchLists);
 
@@ -620,6 +639,12 @@ public class MainActivity extends AppCompatActivity {
         wbShimmer.setOnCheckedChangeListener((b, checked) -> {
             if (syncingWorkbench) return;
             draft.shimmerEnabled = checked;
+            updateWorkbenchPreview();
+        });
+        wbMusicRhythm.setOnCheckedChangeListener((b, checked) -> {
+            if (syncingWorkbench) return;
+            draft.musicRhythmEnabled = checked;
+            applyWorkbenchSwitches();
             updateWorkbenchPreview();
         });
         wbFlowEnabled.setOnCheckedChangeListener((b, checked) -> {
@@ -660,10 +685,68 @@ public class MainActivity extends AppCompatActivity {
         }, null);
     }
 
+    /** 按「音乐可视化类 / 流光边框类」两组构建样式卡片。 */
+    private void buildStyleGroups() {
+        wbStyleGroups.removeAllViews();
+        styleCards.clear();
+        styleCardValues.clear();
+        int halfGap = (int) (10 * density);
+        for (int g = 0; g < STYLE_GROUP_NAMES.length; g++) {
+            TextView header = new TextView(this);
+            header.setText(STYLE_GROUP_NAMES[g]);
+            header.setTextColor(0xFFE4E8F0);
+            header.setTextSize(13);
+            header.setTypeface(null, Typeface.BOLD);
+            header.setPadding(0, g == 0 ? 0 : (int) (14 * density), 0, (int) (6 * density));
+            wbStyleGroups.addView(header);
+
+            GridLayout grid = new GridLayout(this);
+            grid.setColumnCount(3);
+            grid.setAlignmentMode(GridLayout.ALIGN_MARGINS);
+            String[] labels = STYLE_GROUP_LABELS[g];
+            int[] values = STYLE_GROUP_VALUES[g];
+            for (int i = 0; i < values.length; i++) {
+                View card = LayoutInflater.from(this).inflate(
+                        R.layout.item_wb_style, grid, false);
+                TextView name = card.findViewById(R.id.wbStyleName);
+                name.setText(labels[i]);
+                GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+                lp.width = 0;
+                lp.height = GridLayout.LayoutParams.WRAP_CONTENT;
+                lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+                lp.setMargins(halfGap, halfGap, halfGap, halfGap);
+                card.setLayoutParams(lp);
+                final int value = values[i];
+                card.setOnClickListener(v -> {
+                    if (!flowEnabled) return;
+                    draft.style = value;
+                    syncWorkbenchControls();
+                    updateWorkbenchPreview();
+                });
+                grid.addView(card, lp);
+                styleCards.add(card);
+                styleCardValues.add(value);
+            }
+            wbStyleGroups.addView(grid, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        refreshStyleCards();
+    }
+
+    private void refreshStyleCards() {
+        for (int i = 0; i < styleCards.size(); i++) {
+            View card = styleCards.get(i);
+            boolean selected = draft != null && draft.style == styleCardValues.get(i);
+            ((MaterialCardView) card).setStrokeColor(selected ? 0xFFE4E8F0 : 0xFF2C2C34);
+            ((MaterialCardView) card).setStrokeWidth(selected ? 2 : 1);
+        }
+    }
+
     private void syncWorkbenchControls() {
         syncingWorkbench = true;
-        applyWorkbenchSwitches();
         wbShimmer.setChecked(draft.shimmerEnabled);
+        wbMusicRhythm.setChecked(draft.musicRhythmEnabled);
         wbWidth.setValue(draft.widthDp);
         wbSpeed.setValue(draft.speedPct);
         wbSens.setValue(draft.sensPct);
@@ -674,15 +757,15 @@ public class MainActivity extends AppCompatActivity {
         wbBrightVal.setText(draft.brightPct + "%");
 
         wbVideoAdapter.notifyDataSetChanged();
-        wbStyleAdapter.notifyDataSetChanged();
+        refreshStyleCards();
         expandWorkbenchLists();
+        applyWorkbenchSwitches();
         syncingWorkbench = false;
     }
 
-    /** 两个卡片网格按实测单行高度全高展开，整个工作台由外层 ScrollView 单屏滚动。 */
+    /** 视频卡片网格按实测单行高度全高展开，整个工作台由外层 ScrollView 单屏滚动。 */
     private void expandWorkbenchLists() {
         sizeWorkbenchList(wbVideoList, wbVideoAdapter.getItemCount(), 4, 80);
-        sizeWorkbenchList(wbStyleList, wbStyleAdapter.getItemCount(), 6, 42);
     }
 
     private void sizeWorkbenchList(RecyclerView rv, int count, int columns, int fallbackDp) {
@@ -723,13 +806,22 @@ public class MainActivity extends AppCompatActivity {
         wbBrowse.setEnabled(videoEnabled);
         wbBrowse.setAlpha(videoEnabled ? 1f : 0.45f);
 
-        wbStyleList.setAlpha(flowEnabled ? 1f : 0.45f);
+        wbStyleGroups.setAlpha(flowEnabled ? 1f : 0.45f);
+        for (View card : styleCards) card.setEnabled(flowEnabled);
+        boolean visual = draft != null && AudioVisualizerView.isVisualizerStyle(draft.style);
         float tuneAlpha = flowEnabled ? 1f : 0.45f;
-        View[] tuneItems = {wbShimmer, wbWidth, wbSpeed, wbSens, wbBright};
+        View[] tuneItems = {wbWidth, wbSpeed, wbBright};
         for (View v : tuneItems) {
             v.setEnabled(flowEnabled);
             v.setAlpha(tuneAlpha);
         }
+        boolean overlayApplicable = flowEnabled && !visual;
+        wbShimmer.setEnabled(overlayApplicable);
+        wbMusicRhythm.setEnabled(overlayApplicable);
+        wbShimmer.setAlpha(overlayApplicable ? 1f : 0.45f);
+        wbMusicRhythm.setAlpha(overlayApplicable ? 1f : 0.45f);
+        wbSens.setEnabled(flowEnabled);
+        wbSens.setAlpha(tuneAlpha);
     }
 
     private final class WorkbenchVideoAdapter
@@ -764,7 +856,7 @@ public class MainActivity extends AppCompatActivity {
             preview.style = draft.style;
             h.thumb.setTheme(preview);
             h.name.setText(it.name);
-            h.tag.setText("本地");
+            h.tag.setText(it.builtin ? "内置" : "本地");
             h.check.setVisibility(selected ? View.VISIBLE : View.GONE);
             h.card.setStrokeColor(selected ? 0xFFE4E8F0 : 0xFF2C2C34);
             h.card.setStrokeWidth(selected ? 2 : 1);
@@ -780,41 +872,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @Override public int getItemCount() { return videoItems.size(); }
-    }
-
-    private final class WorkbenchStyleAdapter
-            extends RecyclerView.Adapter<WorkbenchStyleAdapter.VH> {
-        final class VH extends RecyclerView.ViewHolder {
-            final MaterialCardView card;
-            final TextView name;
-            VH(View v) {
-                super(v);
-                card = (MaterialCardView) v;
-                name = v.findViewById(R.id.wbStyleName);
-            }
-        }
-
-        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            return new VH(LayoutInflater.from(MainActivity.this)
-                    .inflate(R.layout.item_wb_style, parent, false));
-        }
-
-        @Override public void onBindViewHolder(VH h, int pos) {
-            int value = STYLE_VALUES[pos];
-            boolean selected = draft.style == value;
-            h.name.setText(STYLE_NAMES[pos]);
-            h.card.setStrokeColor(selected ? 0xFFE4E8F0 : 0xFF2C2C34);
-            h.card.setStrokeWidth(selected ? 2 : 1);
-            h.itemView.setEnabled(flowEnabled);
-            h.itemView.setOnClickListener(v -> {
-                if (!flowEnabled) return;
-                draft.style = value;
-                syncWorkbenchControls();
-                updateWorkbenchPreview();
-            });
-        }
-
-        @Override public int getItemCount() { return STYLE_VALUES.length; }
     }
 
     private void updateWorkbenchPreview() {
@@ -923,6 +980,7 @@ public class MainActivity extends AppCompatActivity {
                         + formatSpeed(applied.speedPct) + " / "
                         + applied.sensPct + "% / " + applied.brightPct + "%\n"
                         + "shimmer: " + (applied.shimmerEnabled ? "开" : "关") + "\n"
+                        + "musicRhythm: " + (applied.musicRhythmEnabled ? "开" : "关") + "\n"
                         + WallpaperConfig.CONFIG_PATH);
 
         mineItems = ThemeStore.byCategory(this, ThemeStore.CATEGORY_ALL);
@@ -1147,6 +1205,7 @@ public class MainActivity extends AppCompatActivity {
                 && t.brightPct == applied.brightPct
                 && t.speedPct == applied.speedPct
                 && t.shimmerEnabled == applied.shimmerEnabled
+                && t.musicRhythmEnabled == applied.musicRhythmEnabled
                 && TextUtils.equals(t.videoPath, applied.videoPath);
     }
 
@@ -1164,6 +1223,7 @@ public class MainActivity extends AppCompatActivity {
         v.setBrightness(t.brightPct / 100f);
         v.setFlowSpeed(t.speedPct / 100f);
         v.setShimmerEnabled(t.shimmerEnabled);
+        v.setMusicRhythmEnabled(t.musicRhythmEnabled);
     }
 
     private void syncAllVisualizers() {
@@ -1233,14 +1293,21 @@ public class MainActivity extends AppCompatActivity {
 
     private static String videoLabel(String path) {
         if (path == null || path.isEmpty()) return "未选择视频";
+        if (BuiltinVideos.isAssetPath(path)) {
+            for (VideoSource.Item it : BuiltinVideos.items()) {
+                if (it.path.equals(path)) return it.name;
+            }
+        }
         return new File(path).getName();
     }
 
     private static String styleName(int style) {
-        for (int i = 0; i < STYLE_VALUES.length; i++) {
-            if (STYLE_VALUES[i] == style) return STYLE_NAMES[i];
+        for (int g = 0; g < STYLE_GROUP_VALUES.length; g++) {
+            for (int i = 0; i < STYLE_GROUP_VALUES[g].length; i++) {
+                if (STYLE_GROUP_VALUES[g][i] == style) return STYLE_GROUP_LABELS[g][i];
+            }
         }
-        return "Siri 流光";
+        return "多色呼吸";
     }
 
     private void showDirDialog(final File dir, final String extension, final Consumer<File> onPick) {

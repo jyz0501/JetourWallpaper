@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  麦咖主题 · 桌面壁纸同进程插件。
+  与 com.autolink.launcher 共享 android.uid.system 且声明相同 android:process，
+  因此运行于桌面进程内部，可把视频 TextureView 直接插入桌面视图树卡片之下，
+  全程不修改 429MB 的 ALauncher.apk。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.qianxian.launcherpatch"
+    android:sharedUserId="android.uid.system"
+    android:versionCode="102"
+    android:versionName="1.0.2">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+    <application
+        android:process="com.autolink.launcher"
+        android:label="@string/app_name"
+        android:allowBackup="false">
+        <service
+            android:name=".PatchService"
+            android:exported="true"
+            android:stopWithTask="false" />
+    </application>
+</manifest>

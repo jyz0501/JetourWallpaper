@@ -18,75 +18,54 @@ import android.view.WindowInsets;
 import android.view.View;
 
 /**
- * 全样式边缘光渲染器，基于 react-native-edge-glow 的 Siri/Gemini 核心架构移植。
+ * 边缘光渲染器，基于 react-native-edge-glow 的 Siri 核心架构移植，仅保留三种样式。
  *
  * 所有流光样式共用同一套贴边、无亮珠的管线：
  *   - glowWidth 是「从屏幕边缘向内」的柔光总宽度（px），亮边 borderWidth = glowWidth / 3；
  *   - 12 圈同心低透明度描边覆盖 [0, glowWidth] 的向内区间，
  *     第 i 圈 inset = depth / 2、strokeWidth = depth，外缘严格贴合屏幕边缘；
  *   - 斜向线性渐变沿边框扫掠，叠加呼吸脉动、淡入淡出；
- *   - 可选叠加一层 ShimmerView 风格斜向高光扫掠，与任意基础样式组合；
- *   - 音频只平滑调制整体亮度与色相，不做逐段圆帽短线，因此没有点状亮珠；
+ *   - 默认叠加一层 ShimmerView 风格斜向高光扫掠，与任意基础样式组合；
+ *   - 可选叠加音乐律动：音频平滑调制整体亮度、鼓点与色相，适用于所有样式；
+ *   - 不做逐段圆帽短线，因此没有点状亮珠；
  *   - Reduce Motion 开启时扫掠与呼吸固定（p=0.25、breath=1），仅保留淡入淡出。
  */
 public final class EdgeGlowRenderer {
 
-    public static final int PRESET_SIRI = 0;
-    public static final int PRESET_GEMINI = 1;
-
-    private static final int[] SIRI_COLORS = {
+    private static final int[] MULTI_COLORS = {
             0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4
     };
-    private static final int[] GEMINI_COLORS = {
-            0xFF4285F4, 0xFF9B72CB, 0xFFD96570, 0xFFF9AB00
-    };
 
-    /** 非预设样式色板，索引与 AudioVisualizerView.STYLE_* 一致。 */
+    /** 三种样式的色板，下标由 {@link #slot(int)} 给出：0 单色呼吸 / 1 多色呼吸 / 2 Siri 流光。 */
     private static final int[][] STYLE_COLORS = {
-            /* 0 音乐律动 */ { 0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4 },
-            /* 1 彩虹流动 */ { 0xFFFF5A7A, 0xFFFFC857, 0xFF54E3A0, 0xFF4FA8FF, 0xFFB06BFF },
-            /* 2 单色呼吸 */ { 0xFF8B5CF6, 0xFF8B5CF6, 0xFF8B5CF6, 0xFF8B5CF6 },
-            /* 3 双色彩带 */ { 0xFF3B82F6, 0xFF8B5CF6, 0xFFEC4899, 0xFF3B82F6 },
-            /* 4 极光     */ { 0xFF36E6B0, 0xFF26C6DA, 0xFF5C8CFF, 0xFFA86BFF },
-            /* 5 霓虹     */ { 0xFFFF2E93, 0xFFB026FF, 0xFF00E5FF, 0xFFFF2E93 },
-            /* 6 赛博     */ { 0xFFFF2BD6, 0xFF7B2BFF, 0xFF00F0FF, 0xFFF9F871 },
-            /* 7 流光     */ { 0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4 },
-            /* 8 泛光     */ { 0xFFF472B6, 0xFFC084FC, 0xFF60A5FA, 0xFFF9A8D4 },
-            /* 9 Siri    */ SIRI_COLORS,
-            /* 10 Gemini */ GEMINI_COLORS,
-            /* 11 扫光   */ { 0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4 }
+            { 0xFF8B5CF6, 0xFF8B5CF6 },
+            MULTI_COLORS,
+            MULTI_COLORS
     };
     /** 供主题预览卡片使用：返回与实时渲染完全一致的样式色板。 */
     public static int[] stylePalette(int style) {
-        if (style < 0 || style >= STYLE_COLORS.length) return SIRI_COLORS;
-        return STYLE_COLORS[style];
+        int normalized = AudioVisualizerView.isVisualizerStyle(style)
+                ? AudioVisualizerView.STYLE_MULTI_BREATH
+                : AudioVisualizerView.normalizeStyle(style);
+        return STYLE_COLORS[slot(normalized)];
+    }
+
+    private static int slot(int style) {
+        if (style == AudioVisualizerView.STYLE_SINGLE_BREATH) return 0;
+        if (style == AudioVisualizerView.STYLE_SIRI_GLOW) return 2;
+        return 1;
     }
 
     /** 各样式扫掠一圈的基准时长（ms）。 */
-    private static final long[] STYLE_SWEEP_MS = {
-            2600L, 3200L, 2200L, 2800L, 4200L, 2000L, 2400L, 1700L, 3400L,
-            2600L, 2600L, 2000L
-    };
+    private static final long[] STYLE_SWEEP_MS = { 2200L, 3200L, 2600L };
     /** 各样式呼吸脉动周期（ms）。 */
-    private static final long[] STYLE_PULSE_MS = {
-            1600L, 2400L, 1600L, 2000L, 2800L, 1400L, 1800L, 1600L, 2400L,
-            1600L, 1600L, 2400L
-    };
+    private static final long[] STYLE_PULSE_MS = { 1600L, 2000L, 1600L };
     /** 各样式呼吸最低透明度系数。 */
-    private static final float[] STYLE_PULSE_MIN = {
-            0.55f, 0.75f, 0.35f, 0.55f, 0.60f, 0.62f, 0.55f, 0.45f, 0.65f,
-            0.35f, 1f, 0.85f
-    };
+    private static final float[] STYLE_PULSE_MIN = { 0.35f, 0.32f, 0.35f };
     /** 各样式 12 圈叠加的目标柔光不透明度。 */
-    private static final float[] STYLE_GLOW_OPACITY = {
-            0.58f, 0.60f, 0.52f, 0.62f, 0.58f, 0.68f, 0.64f, 0.66f, 0.74f,
-            0.58f, 0.58f, 0.82f
-    };
-    /** 各样式音频响应强度。 */
-    private static final float[] STYLE_AUDIO_GAIN = {
-            0.55f, 0.38f, 0.42f, 0.45f, 0.35f, 0.50f, 0.52f, 0.58f, 0.48f,
-            0f, 0f, 0.35f
-    };
+    private static final float[] STYLE_GLOW_OPACITY = { 0.52f, 0.62f, 0.58f };
+    /** 各样式音乐律动响应强度。 */
+    private static final float[] STYLE_AUDIO_GAIN = { 0.42f, 0.48f, 0.55f };
 
     /** ShimmerView 默认高光带颜色分布：透明 → 高光平台 → 硬边收尾 → 透明。 */
     private static final float[] SHIMMER_POSITIONS = { 0f, 0.5f, 0.51f, 1f };
@@ -97,10 +76,6 @@ public final class EdgeGlowRenderer {
     private static final float SHIMMER_OVERLAY_OPACITY = 0.72f;
     private static final float SHIMMER_OVERLAY_GAIN = 0.55f;
 
-    private static final long SWEEP_MS = 2600L;
-    private static final long PULSE_MS = 1600L;
-    private static final float PULSE_MIN_OPACITY = 0.35f;
-    private static final float GLOW_OPACITY = 0.58f;
     private static final int GLOW_SMOOTHNESS = 12;
     private static final long FADE_IN_MS = 180L;
     private static final long FADE_OUT_MS = 260L;
@@ -108,14 +83,12 @@ public final class EdgeGlowRenderer {
     private final Context context;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final int[] siriLooped = withLoopColor(SIRI_COLORS);
-    private final int[] geminiLooped = withLoopColor(GEMINI_COLORS);
+    private final int[] multiLooped = withLoopColor(MULTI_COLORS);
     private final int[] dynamicColors = new int[5];
     private final int[] shimmerColors = new int[4];
     private static final float[] hsvScratch = new float[3];
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private int preset = PRESET_SIRI;
     private int style = AudioVisualizerView.STYLE_DEFAULT;
     /** glowWidth：从屏幕边缘向内的柔光总宽度（px）。 */
     private float glowWidth = 36f;
@@ -123,7 +96,8 @@ public final class EdgeGlowRenderer {
     private float sensitivity = 2.5f;
     private float flowSpeed = 0.5f;
     private boolean active = true;
-    private boolean shimmerEnabled = false;
+    private boolean shimmerEnabled = true;
+    private boolean musicRhythmEnabled = false;
     private boolean reduceMotion = false;
     private ContentObserver reduceMotionObserver;
 
@@ -187,17 +161,24 @@ public final class EdgeGlowRenderer {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    public void setPreset(int p) {
-        preset = p;
+    public void setStyle(int s) {
+        style = AudioVisualizerView.isVisualizerStyle(s)
+                ? AudioVisualizerView.STYLE_MULTI_BREATH
+                : AudioVisualizerView.normalizeStyle(s);
     }
 
-    public void setStyle(int s) {
-        style = s;
+    public boolean isReduceMotion() {
+        return reduceMotion;
     }
 
     /** 设置是否在所有样式之上叠加斜向高光扫掠。 */
     public void setShimmerEnabled(boolean on) {
         shimmerEnabled = on;
+    }
+
+    /** 设置是否在所有样式之上叠加音乐律动（亮度、鼓点与色相随音频变化）。 */
+    public void setMusicRhythmEnabled(boolean on) {
+        musicRhythmEnabled = on;
     }
 
     /** 设置从屏幕边缘向内的柔光总宽度（px）；亮边宽度按比例推导。 */
@@ -291,49 +272,12 @@ public final class EdgeGlowRenderer {
 
     /** 按当前样式返回循环渐变色板（末尾追加首色，保证循环无缝）。 */
     private int[] colorsForStyle() {
-        boolean preset = (style == AudioVisualizerView.STYLE_SIRI_GLOW
-                || style == AudioVisualizerView.STYLE_GEMINI_GLOW);
-        if (preset) {
-            return style == AudioVisualizerView.STYLE_GEMINI_GLOW
-                    ? geminiLooped : siriLooped;
+        if (style == AudioVisualizerView.STYLE_SINGLE_BREATH) {
+            int c = hsvColor(smoothHue, 0.72f, 1f);
+            for (int i = 0; i < dynamicColors.length; i++) dynamicColors[i] = c;
+            return dynamicColors;
         }
-        switch (style) {
-            case AudioVisualizerView.STYLE_SPECTRUM: {
-                float h = smoothHue;
-                dynamicColors[0] = hsvColor(h, 0.88f, 1f);
-                dynamicColors[1] = hsvColor(h + 75f, 0.88f, 1f);
-                dynamicColors[2] = hsvColor(h + 150f, 0.88f, 1f);
-                dynamicColors[3] = hsvColor(h + 225f, 0.88f, 1f);
-                dynamicColors[4] = dynamicColors[0];
-                return dynamicColors;
-            }
-            case AudioVisualizerView.STYLE_SINGLE: {
-                int c = hsvColor(smoothHue, 0.72f, 1f);
-                dynamicColors[0] = c;
-                dynamicColors[1] = c;
-                dynamicColors[2] = c;
-                dynamicColors[3] = c;
-                dynamicColors[4] = c;
-                return dynamicColors;
-            }
-            case AudioVisualizerView.STYLE_DUAL: {
-                int c1 = hsvColor(smoothHue, 0.85f, 1f);
-                int c2 = hsvColor(smoothHue + 65f, 0.85f, 1f);
-                dynamicColors[0] = c1;
-                dynamicColors[1] = c1;
-                dynamicColors[2] = c2;
-                dynamicColors[3] = c2;
-                dynamicColors[4] = c1;
-                return dynamicColors;
-            }
-            default: {
-                int[] cs = STYLE_COLORS[style];
-                int[] looped = new int[cs.length + 1];
-                System.arraycopy(cs, 0, looped, 0, cs.length);
-                looped[cs.length] = cs[0];
-                return looped;
-            }
-        }
+        return multiLooped;
     }
 
     /** 按音频色相生成 ShimmerView 风格的「透明 → 高光平台 → 硬边收尾 → 透明」色板。 */
@@ -377,14 +321,16 @@ public final class EdgeGlowRenderer {
 
     /** 在所有基础样式之上叠加一层 ShimmerView 风格斜向高光扫掠。 */
     private void drawShimmerLayer(Canvas canvas, float w, float h, float p, float master) {
-        // ShimmerView 核心：LinearGradient(0,0,bandW,slope*bandW) + Matrix.setTranslate(value, slope*value)
-        // 等价展开为逐帧平移渐变端点，规避车机硬件加速下 setLocalMatrix 不刷新的问题
-        float bandW = w / 3f;
-        float slope = h / w;
-        float value = -2f * bandW + p * (w + 4f * bandW);
+        // ShimmerView 核心：斜向高光带沿同一对角线完整扫过一屏，
+        // 起止均位于屏幕之外，与基础流动同向且首尾无缝；逐帧平移端点规避硬件加速下矩阵不刷新
+        float diag = (float) Math.hypot(w, h);
+        float ux = w / diag;
+        float uy = -h / diag;
+        float bandW = diag / 3f;
+        float value = -diag - bandW + p * (2f * diag + 2f * bandW);
         Shader shimmer = new LinearGradient(
-                value, slope * value,
-                value + bandW, slope * (value + bandW),
+                value * ux, value * uy,
+                (value + bandW) * ux, (value + bandW) * uy,
                 reduceMotion ? SHIMMER_COLORS : tintedShimmerColors(),
                 SHIMMER_POSITIONS, Shader.TileMode.CLAMP);
         drawGlowLayers(canvas, w, h, shimmer,
@@ -397,20 +343,19 @@ public final class EdgeGlowRenderer {
         fadeOpacity = fadeStartOpacity + ((fadeTargetOn ? 1f : 0f) - fadeStartOpacity) * t;
         if (fadeOpacity <= 0.001f) return;
 
-        // 兼容旧版「扫光」样式值：等价于流光色板 + 独立扫光开关
-        if (style == AudioVisualizerView.STYLE_SHIMMER) {
-            style = AudioVisualizerView.STYLE_FLOWING;
-            shimmerEnabled = true;
-        }
+        // 兼容旧版「扫光」样式值：等价于多色呼吸 + 独立扫光开关
+        if (style == AudioVisualizerView.STYLE_SHIMMER) shimmerEnabled = true;
+        // 兼容旧版「音乐律动」样式值：等价于多色呼吸 + 独立音乐律动开关
+        if (style == AudioVisualizerView.STYLE_SPECTRUM) musicRhythmEnabled = true;
+        style = AudioVisualizerView.isVisualizerStyle(style)
+                ? AudioVisualizerView.STYLE_MULTI_BREATH
+                : AudioVisualizerView.normalizeStyle(style);
+        int s = slot(style);
 
-        boolean preset = (style == AudioVisualizerView.STYLE_SIRI_GLOW
-                || style == AudioVisualizerView.STYLE_GEMINI_GLOW);
-        long sweepMs = preset ? SWEEP_MS : STYLE_SWEEP_MS[style];
-        long pulseMs = preset ? PULSE_MS : STYLE_PULSE_MS[style];
-        float pulseMin = preset
-                ? (style == AudioVisualizerView.STYLE_SIRI_GLOW ? PULSE_MIN_OPACITY : 1f)
-                : STYLE_PULSE_MIN[style];
-        float glowOpacity = preset ? GLOW_OPACITY : STYLE_GLOW_OPACITY[style];
+        long sweepMs = STYLE_SWEEP_MS[s];
+        long pulseMs = STYLE_PULSE_MS[s];
+        float pulseMin = STYLE_PULSE_MIN[s];
+        float glowOpacity = STYLE_GLOW_OPACITY[s];
 
         long dt = lastDrawTs == 0L ? 33L : Math.min(120L, now - lastDrawTs);
         lastDrawTs = now;
@@ -429,7 +374,9 @@ public final class EdgeGlowRenderer {
             float rel = Math.min(1f, dt / 280f);
             smoothLevel += (targetLevel - smoothLevel) * (targetLevel > smoothLevel ? atk : rel);
             smoothBeat += (targetBeat - smoothBeat) * (targetBeat > smoothBeat ? atk : rel);
-            smoothHue += hueDelta(smoothHue, targetHue) * Math.min(1f, dt / 300f);
+            if (musicRhythmEnabled) {
+                smoothHue += hueDelta(smoothHue, targetHue) * Math.min(1f, dt / 300f);
+            }
         }
 
         float breath = 1f;
@@ -440,20 +387,22 @@ public final class EdgeGlowRenderer {
         }
 
         float audioGain = 1f;
-        if (!preset && !reduceMotion) {
+        if (musicRhythmEnabled && !reduceMotion) {
             float audio = Math.min(1f,
                     smoothLevel * sensitivity * 0.55f + smoothBeat * 0.30f);
-            audioGain = 0.78f + STYLE_AUDIO_GAIN[style] * audio;
+            audioGain = 0.78f + STYLE_AUDIO_GAIN[s] * audio;
         }
         float master = fadeOpacity * breath * brightness * audioGain;
 
         float p = sweepPhase;
-        float x1 = (-0.6f + p * 2f) * w;
-        float y1 = (1.4f - p * 2f) * h;
-        float x2 = (0.4f + p * 2f) * w;
-        float y2 = (2.4f - p * 2f) * h;
+        // 渐变周期等于一条屏幕对角线，沿对角线平移一个完整周期并用 REPEAT 平铺：
+        // 全屏始终有流动色彩，且 phase 从 1 回到 0 时画面完全重合，无缝循环。
+        float x1 = p * w;
+        float y1 = -p * h;
+        float x2 = x1 + w;
+        float y2 = y1 - h;
         drawGlowLayers(canvas, w, h,
-                new LinearGradient(x1, y1, x2, y2, colorsForStyle(), null, Shader.TileMode.CLAMP),
+                new LinearGradient(x1, y1, x2, y2, colorsForStyle(), null, Shader.TileMode.REPEAT),
                 glowOpacity, master);
 
         if (shimmerEnabled) {

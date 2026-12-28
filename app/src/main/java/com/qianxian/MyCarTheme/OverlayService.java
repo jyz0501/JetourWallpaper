@@ -226,18 +226,28 @@ public class OverlayService extends Service {
         int style = prefs.getBoolean("flow_style_default_migrated", false)
                 ? prefs.getInt("flow_style", AudioVisualizerView.STYLE_DEFAULT)
                 : AudioVisualizerView.STYLE_DEFAULT;
-        if (style < 0 || style >= AudioVisualizerView.STYLE_COUNT) {
-            style = AudioVisualizerView.STYLE_DEFAULT;
+        int rawStyle = style;
+        style = AudioVisualizerView.normalizeStyle(style);
+        if (!prefs.getBoolean("flow_shimmer_default_on_migrated", false)) {
+            prefs.edit().putBoolean("flow_shimmer_enabled", true)
+                    .putBoolean("flow_shimmer_default_on_migrated", true).apply();
         }
-        boolean shimmerEnabled = prefs.getBoolean("flow_shimmer_enabled", false);
-        if (!prefs.getBoolean("flow_shimmer_extracted_migrated", false)) {
-            if (style == AudioVisualizerView.STYLE_SHIMMER) {
-                style = AudioVisualizerView.STYLE_FLOWING;
-                shimmerEnabled = true;
-            }
+        boolean shimmerEnabled = prefs.getBoolean("flow_shimmer_enabled", true);
+        boolean musicRhythmEnabled = prefs.getBoolean("flow_music_rhythm_enabled", false);
+        if (rawStyle == AudioVisualizerView.STYLE_SHIMMER
+                && !prefs.contains("flow_shimmer_enabled")) {
+            shimmerEnabled = true;
+        }
+        if (rawStyle == AudioVisualizerView.STYLE_SPECTRUM
+                && !prefs.contains("flow_music_rhythm_enabled")) {
+            musicRhythmEnabled = true;
+        }
+        if (rawStyle != style) {
             prefs.edit().putInt("flow_style", style)
                     .putBoolean("flow_shimmer_enabled", shimmerEnabled)
-                    .putBoolean("flow_shimmer_extracted_migrated", true).apply();
+                    .putBoolean("flow_music_rhythm_enabled", musicRhythmEnabled)
+                    .putBoolean("flow_shimmer_extracted_migrated", true)
+                    .putBoolean("flow_music_rhythm_extracted_migrated", true).apply();
         }
 
         view.setEnabled2(true);
@@ -247,7 +257,9 @@ public class OverlayService extends Service {
         view.setFlowSpeed(speedPct / 100f);
         view.setStyle(style);
         view.setShimmerEnabled(shimmerEnabled);
+        view.setMusicRhythmEnabled(musicRhythmEnabled);
         Log.i(TAG, "FlowLight applied style=" + style + " shimmer=" + shimmerEnabled
+                + " musicRhythm=" + musicRhythmEnabled
                 + " widthDp=" + widthDp + " sensPct=" + sensPct
                 + " brightPct=" + brightPct + " speedPct=" + speedPct);
     }
@@ -626,21 +638,36 @@ public class OverlayService extends Service {
         Log.e(TAG, "addSettingsButton failed: no top window type available");
     }
 
-    private Uri resolveVideoUri() {
-        String path = VideoSource.currentPath(this);
-        File f = path == null || path.isEmpty() ? null : new File(path);
-        if (f != null && f.isFile()) return Uri.fromFile(f);
-        Log.w(TAG, "No local video available: " + path);
-        return null;
-    }
-
     private void startPlayback(Surface surface) {
+        String path = VideoSource.currentPath(this);
+        if (path == null || path.isEmpty()) {
+            Log.w(TAG, "No video source available");
+            return;
+        }
+        android.content.res.AssetFileDescriptor afd = null;
         try {
-            Uri uri = resolveVideoUri();
-            if (uri == null) return;
             stopPlayback();
             player = new MediaPlayer();
-            player.setDataSource(this, uri);
+            if (BuiltinVideos.isAssetPath(path)) {
+                afd = BuiltinVideos.openFd(this, path);
+                if (afd == null) {
+                    Log.w(TAG, "Builtin asset not found: " + path);
+                    return;
+                }
+                player.setDataSource(afd.getFileDescriptor(),
+                        afd.getStartOffset(), afd.getLength());
+            } else {
+                File f = new File(path);
+                if (!f.isFile()) {
+                    Log.w(TAG, "No local video available: " + path);
+                    return;
+                }
+                player.setDataSource(this, Uri.fromFile(f));
+            }
+            if (afd != null) {
+                try { afd.close(); } catch (Exception ignored) { }
+                afd = null;
+            }
             player.setSurface(surface);
             player.setLooping(true);
             player.setVideoScalingMode(
@@ -649,7 +676,7 @@ public class OverlayService extends Service {
                 mp.start();
                 Log.i(TAG, "Playback started "
                         + mp.getVideoWidth() + "x" + mp.getVideoHeight()
-                        + " uri=" + resolveVideoUri());
+                        + " path=" + path);
             });
             player.setOnErrorListener((mp, what, extra) -> {
                 Log.e(TAG, "MediaPlayer error what=" + what + " extra=" + extra);
@@ -658,6 +685,10 @@ public class OverlayService extends Service {
             player.prepareAsync();
         } catch (Exception e) {
             Log.e(TAG, "startPlayback failed", e);
+        } finally {
+            if (afd != null) {
+                try { afd.close(); } catch (Exception ignored) { }
+            }
         }
     }
 

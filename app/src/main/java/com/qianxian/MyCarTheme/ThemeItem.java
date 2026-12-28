@@ -13,7 +13,8 @@ public class ThemeItem {
     public int brightPct;
     public int speedPct;
     public int[] previewColors;
-    public boolean shimmerEnabled;
+    public boolean shimmerEnabled = true;
+    public boolean musicRhythmEnabled;
     public boolean builtin;
     public boolean applied;
 
@@ -23,12 +24,20 @@ public class ThemeItem {
                      int style, int widthDp, int sensPct, int brightPct, int speedPct,
                      int[] previewColors, boolean builtin) {
         this(id, name, category, desc, videoPath, style, widthDp, sensPct,
-                brightPct, speedPct, previewColors, false, builtin);
+                brightPct, speedPct, previewColors, true, false, builtin);
     }
 
     public ThemeItem(String id, String name, String category, String desc, String videoPath,
                      int style, int widthDp, int sensPct, int brightPct, int speedPct,
                      int[] previewColors, boolean shimmerEnabled, boolean builtin) {
+        this(id, name, category, desc, videoPath, style, widthDp, sensPct,
+                brightPct, speedPct, previewColors, shimmerEnabled, false, builtin);
+    }
+
+    public ThemeItem(String id, String name, String category, String desc, String videoPath,
+                     int style, int widthDp, int sensPct, int brightPct, int speedPct,
+                     int[] previewColors, boolean shimmerEnabled, boolean musicRhythmEnabled,
+                     boolean builtin) {
         this.id = id;
         this.name = name;
         this.category = category;
@@ -41,6 +50,7 @@ public class ThemeItem {
         this.speedPct = speedPct;
         this.previewColors = previewColors;
         this.shimmerEnabled = shimmerEnabled;
+        this.musicRhythmEnabled = musicRhythmEnabled;
         this.builtin = builtin;
     }
 
@@ -58,6 +68,7 @@ public class ThemeItem {
         t.speedPct = speedPct;
         t.previewColors = previewColors == null ? null : previewColors.clone();
         t.shimmerEnabled = shimmerEnabled;
+        t.musicRhythmEnabled = musicRhythmEnabled;
         t.builtin = builtin;
         t.applied = applied;
         return t;

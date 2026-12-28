@@ -7,7 +7,7 @@
 - 项目名：`MyCarTheme`
 - 应用名：`麦咖主题`
 - 包名：`com.qianxian.MyCarTheme`
-- 版本：`1.2.8`（versionCode 128）
+- 版本：`1.2.9`（versionCode 129）
 - 最低 SDK：26（Android 8.0），编译/目标 SDK：34
 - 开源协议：[MIT](LICENSE)
 
@@ -15,9 +15,10 @@
 
 - **推荐主题**：全屏首帧缩略图预览，左右滑动或点击箭头切换主题，支持主题应用与参数微调。
 - **所有主题 / 我的主题**：网格浏览内置与自建主题，支持主题包导入/导出、保存到本地与删除。
-- **混搭工作台**：自由组合本地视频、11 种流光样式、配色方案、贴边柔光参数与扫光开关，实时预览并应用。
+- **混搭工作台**：自由组合本地视频与两类 7 种效果——音乐可视化类（频谱柱 / 环形频谱 / 波形示波 / 粒子律动）、流光边框类（单色呼吸 / 多色呼吸 / Siri 流光）；贴边柔光参数与叠加效果（扫光默认开启，音乐律动可选，仅作用于流光边框类），实时预览并应用。
 - **在线主题（开放接口）**：通过配置或代码注入第三方平台 Provider，拉取主题清单并下载视频与图片资源，落地为本地主题后一键应用。
 - **桌面壁纸热重载**：统一写入 `/sdcard/Movies/jetour_wallpaper.json`，由 launcher 侧内嵌桥接读取并渲染，保留桌面 widget；配套独立悬浮流光服务。
+- **内置壁纸**：APK 内置「下雪」「宁静-山林」两段视频，不释放到 sdcard，直接以 `asset:` 虚拟路径优先展示与播放；其后才是 `/sdcard/Movies` 下的本地 mp4。桌面插件需使用最新版以支持内置直读。
 
 ## 构建与平台签名
 
@@ -47,20 +48,36 @@ app/src/main/java/com/qianxian/MyCarTheme/
     ThemePreviewView.java             首帧缩略图预览视图
     ThemeStore.java / ThemeItem.java  主题清单与本地持久化
     VideoSource.java / WallpaperConfig.java  本地视频源与桌面热重载配置
-    OverlayService.java / EdgeGlowRenderer.java / AudioVisualizerView.java  悬浮流光与音频渲染
+    OverlayService.java / EdgeGlowRenderer.java / AudioVisualizerView.java / MusicVisualRenderer.java  悬浮流光与音乐可视化渲染
     online/                           在线主题开放接口（SPI + HTTP/JSON + 管理器）
+app/src/main/assets/builtin/          内置壁纸视频（APK 内直读，不释放到 sdcard）
 app/src/main/res/layout/              页面与卡片布局
 app/src/main/res/drawable-nodpi/      内置主题首帧缩略图
 sign/                                 本地签名密钥（不入库）
 tools/car_screen_bridge/              车机 ADB 实时画面与自动调试 MCP 桥（源码）
+tools/launcher_patch_plugin/          桌面同进程壁纸插件（共享 UID/进程，免改桌面 APK）
 dist/                                 平台签名成品 APK
 dist/car-screen-bridge-mcp/           独立可分发的 car-screen-bridge MCP 包
 LICENSE                               MIT 开源协议全文
 ```
 
+## 桌面壁纸同进程插件
+
+`tools/launcher_patch_plugin/` 是一个约 20KB 的平台签名系统插件（`com.qianxian.launcherpatch`），声明 `android:sharedUserId="android.uid.system"` 与 `android:process="com.autolink.launcher"`，因此**运行在桌面进程内部**，无需修改 429MB 的 `ALLauncher.apk`。插件把全屏 `TextureView` 插入桌面 `ConstraintLayout` 中 `wallpaperPager` 之后、卡片容器 `HorizontalNavLayouts` 之前：视频全屏铺满、无裁切无抠洞，原桌面悬浮卡片及自动滚动/拖拽始终自然位于视频之上。
+
+构建与安装：
+
+```bash
+bash tools/launcher_patch_plugin/build.sh 1.0.0
+adb push dist/LauncherPatchPlugin_1.0.0_<日期>_AOSP-Platform.apk /data/local/tmp/launcherpatch.apk
+adb shell pm install -r /data/local/tmp/launcherpatch.apk
+```
+
+麦咖主题在 `onCreate`、开机广播及每次写入壁纸配置后自动拉起 `com.qianxian.launcherpatch/.PatchService`，插件按配置 `mtime` 热重载。插件会校验所在进程归属为 `com.autolink.launcher`，避免先于桌面拉起进程。
+
 ## 桌面壁纸配置
 
-`/sdcard/Movies/jetour_wallpaper.json` 由应用写入，launcher 侧 `VideoWallpaperBridge` 监听 `mtime` 热重载：
+`/sdcard/Movies/jetour_wallpaper.json` 由应用写入，桌面同进程插件监听 `mtime` 热重载：
 
 ```json
 {
@@ -71,7 +88,7 @@ LICENSE                               MIT 开源协议全文
 }
 ```
 
-- `videoPath` 支持本地绝对路径；不存在的路径或 `builtin:` 前缀会回退到外部默认视频或 launcher 内置资源占位。
+- `videoPath` 支持 `asset:builtin/...` 内置路径或本地绝对路径；默认使用内置「下雪」壁纸。
 - `enabled=false` 时视频层隐藏，露出 launcher 原生静态壁纸位。
 
 ## 在线主题开放接口
@@ -109,7 +126,8 @@ LICENSE                               MIT 开源协议全文
       "sensPct": 50,
       "brightPct": 100,
       "speedPct": 50,
-      "shimmerEnabled": false,
+      "shimmerEnabled": true,
+      "musicRhythmEnabled": false,
       "previewColors": ["#FFFF6AC1", "#FFA16BFE", "#FF3B82F6"]
     }
   ]
@@ -124,9 +142,10 @@ LICENSE                               MIT 开源协议全文
 | `name` / `desc` | 否 | 展示名称与描述 |
 | `videoUrl` | 是 | MP4 视频直链；支持相对路径（相对 `endpoint` 解析） |
 | `imageUrl` | 否 | 图片/缩略图直链；缺失时自动回退到视频首帧 |
-| `style` | 否 | 流光样式索引（0~10），默认 9（Siri 流光） |
-| `widthDp` / `speedPct` / `sensPct` / `brightPct` | 否 | 贴边柔光参数，默认 12 / 50 / 50 / 100 |
-| `shimmerEnabled` | 否 | 是否叠加扫光，默认 false |
+| `style` | 否 | 样式索引：音乐可视化类 `20` 频谱柱 / `21` 环形频谱 / `22` 波形示波 / `23` 粒子律动；流光边框类 `2` 单色呼吸 / `7` 多色呼吸 / `9` Siri 流光，默认 9 |
+| `widthDp` / `speedPct` / `sensPct` / `brightPct` | 否 | 贴边柔光参数，默认 12 / 50 / 50 / 100；`sensPct` 仅在开启音乐律动时生效 |
+| `shimmerEnabled` | 否 | 是否叠加斜向扫光，默认 true |
+| `musicRhythmEnabled` | 否 | 是否为任意流光样式叠加音乐律动，默认 false |
 | `previewColors` | 否 | 预览色板（ARGB int 或 `#RRGGBB` / `#AARRGGBB` 字符串） |
 
 拉取到清单后，点击「获取并应用」会把视频下载到 `<cacheDir>/<safeId>/video.mp4`、图片下载到同目录 `thumb.jpg`，并写入 `theme.json` 作为本地主题持久化，随后直接应用。

@@ -20,16 +20,15 @@ public final class ThemeStore {
 
     public static final String CATEGORY_ALL = "all";
     public static final String CATEGORY_VIDEO = "video";
-    public static final String CATEGORY_SIRI = "siri";
     public static final String CATEGORY_FLOW = "flow";
     public static final String CATEGORY_SHIMMER = "shimmer";
     public static final String CATEGORY_MINE = "mine";
 
     public static final String[] CATEGORIES = {
-            CATEGORY_ALL, CATEGORY_VIDEO, CATEGORY_FLOW, CATEGORY_SIRI, CATEGORY_SHIMMER, CATEGORY_MINE
+            CATEGORY_ALL, CATEGORY_VIDEO, CATEGORY_FLOW, CATEGORY_SHIMMER, CATEGORY_MINE
     };
     public static final String[] CATEGORY_NAMES = {
-            "✦ 推荐主题", "▤ 视频主题", "✧ 流光特效", "◉ Siri / Gemini", "✺ 扫光", "★ 我的主题"
+            "✦ 推荐主题", "▤ 视频主题", "✧ 流光特效", "✺ 扫光", "★ 我的主题"
     };
 
     public static final String THEMES_DIR = "/sdcard/Movies/jetour_themes";
@@ -41,42 +40,32 @@ public final class ThemeStore {
                     null, AudioVisualizerView.STYLE_SIRI_GLOW,
                     12, 50, 100, 50,
                     new int[]{0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4}, true),
-            new ThemeItem("gemini", "Gemini 极光", CATEGORY_VIDEO,
-                    "蓝紫金四色渐变 · 2600ms 斜向扫掠",
-                    null, AudioVisualizerView.STYLE_GEMINI_GLOW,
-                    12, 50, 100, 50,
-                    new int[]{0xFF4285F4, 0xFF9B72CB, 0xFFD96570, 0xFFF9AB00}, true),
+            new ThemeItem("multi_breath", "多色呼吸", CATEGORY_FLOW,
+                    "粉紫蓝青四色渐变 · 3200ms 慢速扫掠 · 柔和呼吸起伏",
+                    null, AudioVisualizerView.STYLE_MULTI_BREATH,
+                    12, 50, 100, 35,
+                    new int[]{0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4}, true),
+            new ThemeItem("single_breath", "单色呼吸", CATEGORY_FLOW,
+                    "单一紫蓝色调 · 1600ms 明暗呼吸 · 克制贴边",
+                    null, AudioVisualizerView.STYLE_SINGLE_BREATH,
+                    10, 45, 100, 40,
+                    new int[]{0xFF8B5CF6, 0xFF8B5CF6}, true),
             new ThemeItem("shimmer", "霓虹扫光", CATEGORY_SHIMMER,
-                    "流光色板 + ShimmerView 斜向高光带 · 2000ms 匀速扫掠",
-                    null, AudioVisualizerView.STYLE_FLOWING,
+                    "多色呼吸 + 斜向高光带 · 匀速扫掠",
+                    null, AudioVisualizerView.STYLE_MULTI_BREATH,
                     14, 40, 100, 50,
                     new int[]{0xFF14141C, 0xFFFF6AC1, 0xFFA16BFE, 0xFF14141C},
                     true, true),
-            new ThemeItem("aurora", "极光森林", CATEGORY_FLOW,
-                    "青绿 → 蓝紫柔光 · 4200ms 慢速扫掠",
-                    null, AudioVisualizerView.STYLE_AURORA,
-                    12, 50, 100, 35,
-                    new int[]{0xFF36E6B0, 0xFF26C6DA, 0xFF5C8CFF, 0xFFA86BFF}, true),
-            new ThemeItem("cyber", "赛博脉冲", CATEGORY_FLOW,
-                    "品红 / 青蓝高饱和 · 随音频呼吸",
-                    null, AudioVisualizerView.STYLE_CYBER,
-                    14, 60, 110, 65,
-                    new int[]{0xFFFF2BD6, 0xFF7B2BFF, 0xFF00F0FF, 0xFFF9F871}, true),
-            new ThemeItem("sunset", "落日流金", CATEGORY_FLOW,
-                    "暖金泛光 · 低饱和柔光衰减",
-                    null, AudioVisualizerView.STYLE_BLOOM,
-                    16, 50, 100, 40,
-                    new int[]{0xFFF9AB00, 0xFFD96570, 0xFFF472B6}, true),
-            new ThemeItem("ocean", "深海微光", CATEGORY_FLOW,
-                    "蓝青单色呼吸 · 克制贴边",
-                    null, AudioVisualizerView.STYLE_SINGLE,
-                    10, 45, 100, 40,
-                    new int[]{0xFF3B82F6, 0xFF06B6D4}, true),
-            new ThemeItem("neon", "夜色霓虹", CATEGORY_FLOW,
-                    "高饱和霓虹 · 快速扫掠",
-                    null, AudioVisualizerView.STYLE_NEON,
-                    14, 65, 120, 70,
-                    new int[]{0xFFFF2E93, 0xFFB026FF, 0xFF00E5FF}, true)
+            new ThemeItem("vis_spectrum", "频谱律动", CATEGORY_FLOW,
+                    "上下边缘镜像频谱柱 · 随音乐频段起伏",
+                    null, AudioVisualizerView.STYLE_VIS_SPECTRUM,
+                    14, 60, 100, 50,
+                    new int[]{0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4}, true),
+            new ThemeItem("vis_radial", "环形脉冲", CATEGORY_FLOW,
+                    "贴边环形频谱 · 鼓点驱动法向光条",
+                    null, AudioVisualizerView.STYLE_VIS_RADIAL,
+                    12, 55, 100, 50,
+                    new int[]{0xFFFF6AC1, 0xFFA16BFE, 0xFF3B82F6, 0xFF06B6D4}, true)
     };
 
     private ThemeStore() { }
@@ -90,10 +79,15 @@ public final class ThemeStore {
 
     public static List<ThemeItem> builtin(Context ctx) {
         List<String> locals = localVideos(ctx);
+        List<VideoSource.Item> builtins = VideoSource.builtinItems(ctx);
         List<ThemeItem> list = new ArrayList<>();
         for (int i = 0; i < BUILTIN.length; i++) {
             ThemeItem t = BUILTIN[i].copy();
-            t.videoPath = locals.isEmpty() ? "" : locals.get(i % locals.size());
+            if (i < builtins.size()) {
+                t.videoPath = builtins.get(i).path;
+            } else {
+                t.videoPath = locals.isEmpty() ? "" : locals.get(i % locals.size());
+            }
             list.add(t);
         }
         return list;
@@ -142,7 +136,16 @@ public final class ThemeStore {
             t.category = CATEGORY_MINE;
             t.desc = jo.optString("desc", "自定义混搭主题");
             t.videoPath = jo.optString("videoPath", "");
-            t.style = jo.optInt("style", AudioVisualizerView.STYLE_DEFAULT);
+            int rawStyle = jo.optInt("style", AudioVisualizerView.STYLE_DEFAULT);
+            t.style = AudioVisualizerView.normalizeStyle(rawStyle);
+            boolean hasRhythmFlag = jo.has("musicRhythmEnabled");
+            t.musicRhythmEnabled = jo.optBoolean("musicRhythmEnabled", false);
+            if (rawStyle == AudioVisualizerView.STYLE_SPECTRUM && !hasRhythmFlag) {
+                t.musicRhythmEnabled = true;
+            }
+            if (rawStyle == AudioVisualizerView.STYLE_SHIMMER && !jo.has("shimmerEnabled")) {
+                t.shimmerEnabled = true;
+            }
             t.widthDp = jo.optInt("widthDp", 12);
             t.sensPct = jo.optInt("sensPct", 50);
             t.brightPct = jo.optInt("brightPct", 100);
@@ -153,7 +156,7 @@ public final class ThemeStore {
                 for (int i = 0; i < cs.length(); i++) arr[i] = cs.optInt(i);
                 t.previewColors = arr;
             }
-            t.shimmerEnabled = jo.optBoolean("shimmerEnabled", false);
+            t.shimmerEnabled = jo.optBoolean("shimmerEnabled", true);
             t.builtin = false;
             return t;
         } catch (Throwable e) {
@@ -179,6 +182,7 @@ public final class ThemeStore {
                 jo.put("previewColors", cs);
             }
             jo.put("shimmerEnabled", t.shimmerEnabled);
+            jo.put("musicRhythmEnabled", t.musicRhythmEnabled);
         } catch (Throwable ignored) { }
         return jo;
     }
@@ -216,12 +220,18 @@ public final class ThemeStore {
         t.category = CATEGORY_MINE;
         t.desc = "当前生效的壁纸与流光组合";
         t.videoPath = WallpaperConfig.fromConfigPath(cfg.videoPath, ctx);
-        t.style = prefs.getInt("flow_style", AudioVisualizerView.STYLE_DEFAULT);
+        int rawStyle = prefs.getInt("flow_style", AudioVisualizerView.STYLE_DEFAULT);
+        t.style = AudioVisualizerView.normalizeStyle(rawStyle);
+        t.musicRhythmEnabled = prefs.getBoolean("flow_music_rhythm_enabled", false);
+        if (rawStyle == AudioVisualizerView.STYLE_SPECTRUM
+                && !prefs.contains("flow_music_rhythm_enabled")) {
+            t.musicRhythmEnabled = true;
+        }
         t.widthDp = prefs.getInt("flow_width_dp", 12);
         t.sensPct = prefs.getInt("flow_sensitivity", 50);
         t.brightPct = prefs.getInt("flow_brightness_pct", 100);
         t.speedPct = prefs.getInt("flow_speed_pct", 50);
-        t.shimmerEnabled = prefs.getBoolean("flow_shimmer_enabled", false);
+        t.shimmerEnabled = prefs.getBoolean("flow_shimmer_enabled", true);
         t.applied = true;
         return t;
     }
@@ -236,9 +246,11 @@ public final class ThemeStore {
                 .putInt("flow_brightness_pct", t.brightPct)
                 .putInt("flow_speed_pct", t.speedPct)
                 .putBoolean("flow_shimmer_enabled", t.shimmerEnabled)
+                .putBoolean("flow_music_rhythm_enabled", t.musicRhythmEnabled)
                 .putBoolean("flow_style_default_migrated", true)
                 .putBoolean("edge_glow_width_migrated", true)
                 .putBoolean("flow_shimmer_extracted_migrated", true)
+                .putBoolean("flow_music_rhythm_extracted_migrated", true)
                 .putBoolean("video_enabled", videoEnabled)
                 .apply();
         VideoSource.setCurrent(ctx, t.videoPath);

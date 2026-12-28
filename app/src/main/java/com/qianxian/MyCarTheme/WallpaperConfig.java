@@ -1,6 +1,7 @@
 package com.qianxian.MyCarTheme;
 
 import android.content.Context;
+import android.content.Intent;
 import android.util.Log;
 
 import org.json.JSONObject;
@@ -12,15 +13,17 @@ import java.io.FileOutputStream;
 
 /**
  * 桌面视频壁纸的统一配置。
- * 配置端写入 /sdcard/Movies/jetour_wallpaper.json，launcher 侧轮询该文件并热重载。
+ * 配置端写入 /sdcard/Movies/jetour_wallpaper.json，桌面同进程插件
+ * com.qianxian.launcherpatch/.PatchService 轮询该文件并热重载。
  */
 public final class WallpaperConfig {
 
     private static final String TAG = "WallpaperConfig";
     public static final String CONFIG_PATH = "/sdcard/Movies/jetour_wallpaper.json";
-    /** 仅用于识别旧版配置中的内置视频标记，自动迁移到本地视频。 */
-    public static final String LEGACY_BUILTIN_VIDEO = "builtin:raw/su7";
     public static final int DEFAULT_PAGE = 0;
+    private static final String PLUGIN_PACKAGE = "com.qianxian.launcherpatch";
+    private static final String PLUGIN_SERVICE = PLUGIN_PACKAGE + ".PatchService";
+    private static volatile Context appContext;
 
     public static final class State {
         public boolean enabled = true;
@@ -31,15 +34,29 @@ public final class WallpaperConfig {
 
     private WallpaperConfig() { }
 
+    public static void bind(Context ctx) {
+        if (ctx != null) appContext = ctx.getApplicationContext();
+    }
+
+    /** 确保桌面同进程壁纸插件处于运行状态（插件未安装时静默忽略）。 */
+    public static void ensureLauncherPlugin(Context ctx) {
+        Context c = ctx != null ? ctx.getApplicationContext() : appContext;
+        if (c == null) return;
+        try {
+            Intent i = new Intent();
+            i.setClassName(PLUGIN_PACKAGE, PLUGIN_SERVICE);
+            c.startService(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "launcher plugin unavailable: " + t.getMessage());
+        }
+    }
+
     public static String toConfigPath(String sourcePath) {
         return sourcePath == null ? "" : sourcePath;
     }
 
     public static String fromConfigPath(String configPath, Context ctx) {
-        if (configPath == null || configPath.isEmpty()
-                || LEGACY_BUILTIN_VIDEO.equals(configPath)) {
-            return VideoSource.currentPath(ctx);
-        }
+        if (configPath == null || configPath.isEmpty()) return VideoSource.currentPath(ctx);
         return configPath;
     }
 
@@ -78,8 +95,7 @@ public final class WallpaperConfig {
         try {
             jo.put("version", prev.version + 1);
             jo.put("enabled", enabled);
-            jo.put("videoPath", videoPath == null || videoPath.isEmpty()
-                    || LEGACY_BUILTIN_VIDEO.equals(videoPath) ? "" : videoPath);
+            jo.put("videoPath", videoPath == null ? "" : videoPath);
             jo.put("page", page >= 0 ? page : DEFAULT_PAGE);
         } catch (Throwable t) {
             Log.e(TAG, "build json failed", t);
@@ -111,6 +127,7 @@ public final class WallpaperConfig {
                 }
             }
             Log.i(TAG, "write " + jo.toString());
+            ensureLauncherPlugin(null);
             return true;
         } catch (Throwable t) {
             Log.e(TAG, "write failed", t);

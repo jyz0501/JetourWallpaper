@@ -206,17 +206,16 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
-                    android:text="11 种贴边同心柔光 · 点选卡片实时应用到右侧预览"
+                    android:text="音乐可视化与流光边框两类样式 · 点选卡片实时应用到右侧预览"
                     android:textColor="#FF9B9BA9"
                     android:textSize="12sp" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/wbStyleList"
+                <LinearLayout
+                    android:id="@+id/wbStyleGroups"
                     android:layout_width="match_parent"
-                    android:layout_height="460dp"
-                    android:layout_marginTop="14dp"
-                    android:clipToPadding="false"
-                    android:nestedScrollingEnabled="false" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
             </LinearLayout>
 
             <View
@@ -226,7 +225,7 @@
                 android:layout_marginBottom="20dp"
                 android:background="#FF1E1E24" />
 
-            <!-- ③ 扫光与柔光参数 -->
+            <!-- ③ 叠加效果与柔光参数 -->
             <LinearLayout
                 android:id="@+id/wbPanelTune"
                 android:layout_width="match_parent"
@@ -242,7 +241,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="扫光与贴边柔光参数"
+                            android:text="叠加效果与贴边柔光参数"
                             android:textColor="#FFFFFFFF"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -260,7 +259,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="叠加斜向扫光（ShimmerView）"
+                            android:text="叠加斜向扫光"
                             android:textColor="#FFE8E8F0"
                             android:textSize="13sp" />
 
@@ -269,6 +268,35 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="叠加音乐律动"
+                            android:textColor="#FFE8E8F0"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/wbMusicRhythm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="叠加效果适用于流光边框类；音乐可视化类自带实时音频响应"
+                        android:textColor="#FF9B9BA9"
+                        android:textSize="11sp" />
 
                     <!-- 向内宽度 -->
                     <LinearLayout
@@ -347,7 +375,7 @@
                         <TextView
                             android:layout_width="80dp"
                             android:layout_height="wrap_content"
-                            android:text="音频灵敏度"
+                            android:text="律动灵敏度"
                             android:textColor="#FFE8E8F0"
                             android:textSize="13sp" />
 
