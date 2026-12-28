@@ -24,17 +24,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 
-/**
- * 麦咖主题桌面壁纸插件：与 com.autolink.launcher 同 UID、同进程。
- *
- * 在桌面 ConstraintLayout 中把全屏 TextureView 插到 wallpaperPager 之后、
- * HorizontalNavLayouts(widgetList) 之前，因此：
- *   - 视频 100% 全屏铺满，无裁切、无抠洞；
- *   - 原桌面悬浮卡片及其自动滚动/拖拽始终自然位于视频之上；
- *   - 完全不改动 ALauncher.apk。
- *
- * 配置由麦咖主题写入 /sdcard/Movies/jetour_wallpaper.json，本服务按 mtime 热重载。
- */
 public class PatchService extends Service {
     private static final String TAG = "LWPPlugin";
     private static final String LAUNCHER_PKG = "com.autolink.launcher";
@@ -124,7 +113,6 @@ public class PatchService extends Service {
         Application app = getApplication();
         Log.i(TAG, "CREATED pid=" + android.os.Process.myPid()
                 + " app=" + (app == null ? "null" : app.getPackageName()));
-        // 共享进程中 Application 归属可能为插件本身，只要进程名为 com.autolink.launcher 即正常工作
         if (app == null || !LAUNCHER_PKG.equals(app.getPackageName())) {
             Log.w(TAG, "process owner is " + (app == null ? "null" : app.getPackageName())
                     + "; locating launcher activity via ActivityThread");

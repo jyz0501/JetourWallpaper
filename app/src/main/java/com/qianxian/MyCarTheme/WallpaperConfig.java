@@ -11,11 +11,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 
-/**
- * 桌面视频壁纸的统一配置。
- * 配置端写入 /sdcard/Movies/jetour_wallpaper.json，桌面同进程插件
- * com.qianxian.launcherpatch/.PatchService 轮询该文件并热重载。
- */
+/** 桌面视频壁纸的统一配置。 */
 public final class WallpaperConfig {
 
     private static final String TAG = "WallpaperConfig";
@@ -38,7 +34,6 @@ public final class WallpaperConfig {
         if (ctx != null) appContext = ctx.getApplicationContext();
     }
 
-    /** 确保桌面同进程壁纸插件处于运行状态（插件未安装时静默忽略）。 */
     public static void ensureLauncherPlugin(Context ctx) {
         Context c = ctx != null ? ctx.getApplicationContext() : appContext;
         if (c == null) return;
