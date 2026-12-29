@@ -475,6 +475,13 @@ class ScreenBridge:
                 "videoPath": str(params.get("videoPath", cur.get("videoPath", "builtin:raw/su7"))),
                 "page": int(params.get("page", cur.get("page", 0))),
             }
+            if "pages" in params:
+                cfg["pages"] = params["pages"]
+            elif isinstance(cur.get("pages"), list):
+                cfg["pages"] = cur["pages"]
+                idx = cfg["page"]
+                if 0 <= idx < len(cfg["pages"]):
+                    cfg["pages"][idx] = cfg["videoPath"]
             TMP_DIR.mkdir(parents=True, exist_ok=True)
             local = TMP_DIR / "jetour_wallpaper.json"
             local.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
