@@ -215,7 +215,8 @@ public final class ThemeStore {
         t.name = "当前主题";
         t.category = CATEGORY_MINE;
         t.desc = "当前生效的壁纸与流光组合";
-        t.videoPath = WallpaperConfig.fromConfigPath(cfg.videoPath, ctx);
+        t.videoPath = WallpaperConfig.fromConfigPath(
+                cfg.pagePath(WallpaperConfig.readActivePage()), ctx);
         int rawStyle = prefs.getInt("flow_style", AudioVisualizerView.STYLE_DEFAULT);
         t.style = AudioVisualizerView.normalizeStyle(rawStyle);
         t.musicRhythmEnabled = prefs.getBoolean("flow_music_rhythm_enabled", false);
@@ -233,6 +234,10 @@ public final class ThemeStore {
     }
 
     public static boolean apply(Context ctx, ThemeItem t, boolean videoEnabled) {
+        return apply(ctx, t, videoEnabled, WallpaperConfig.readActivePage());
+    }
+
+    public static boolean apply(Context ctx, ThemeItem t, boolean videoEnabled, int page) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
         prefs.edit()
                 .putInt("flow_style", t.style)
@@ -250,6 +255,6 @@ public final class ThemeStore {
                 .apply();
         VideoSource.setCurrent(ctx, t.videoPath);
         return WallpaperConfig.write(videoEnabled,
-                WallpaperConfig.toConfigPath(t.videoPath), WallpaperConfig.DEFAULT_PAGE);
+                WallpaperConfig.toConfigPath(t.videoPath), page);
     }
 }

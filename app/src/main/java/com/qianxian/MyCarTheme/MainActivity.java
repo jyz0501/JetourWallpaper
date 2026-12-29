@@ -197,7 +197,8 @@ public class MainActivity extends AppCompatActivity {
         WallpaperConfig.State cfg = WallpaperConfig.read();
         videoEnabled = prefs.getBoolean(PREF_VIDEO_ENABLED, true);
         chosenVideoPath = cfgExists
-                ? WallpaperConfig.fromConfigPath(cfg.videoPath, this)
+                ? WallpaperConfig.fromConfigPath(
+                        cfg.pagePath(WallpaperConfig.readActivePage()), this)
                 : VideoSource.currentPath(this);
         VideoSource.setCurrent(this, chosenVideoPath);
         videoItems = VideoSource.list(this);
@@ -210,8 +211,12 @@ public class MainActivity extends AppCompatActivity {
         draft.applied = false;
 
         if (!cfgExists) {
-            WallpaperConfig.write(videoEnabled,
-                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
+            List<String> defaults = new ArrayList<>();
+            for (int i = 0; i < WallpaperConfig.PAGE_COUNT; i++) {
+                defaults.add(i == WallpaperConfig.DEFAULT_PAGE
+                        ? WallpaperConfig.toConfigPath(chosenVideoPath) : "");
+            }
+            WallpaperConfig.writePages(videoEnabled, defaults, WallpaperConfig.DEFAULT_PAGE);
         }
 
         initShell();
@@ -233,15 +238,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void pauseDesktopEffects() {
         stopService(new Intent(this, OverlayService.class));
-        WallpaperConfig.write(false, WallpaperConfig.toConfigPath(chosenVideoPath),
-                WallpaperConfig.DEFAULT_PAGE);
+        WallpaperConfig.setEnabled(false);
     }
 
     private void resumeDesktopEffects() {
         WallpaperConfig.State cfg = WallpaperConfig.read();
         if (videoEnabled && !cfg.enabled) {
-            WallpaperConfig.write(true, WallpaperConfig.toConfigPath(chosenVideoPath),
-                    WallpaperConfig.DEFAULT_PAGE);
+            WallpaperConfig.setEnabled(true);
         }
         if (flowEnabled) startService(new Intent(this, OverlayService.class));
     }
@@ -614,7 +617,7 @@ public class MainActivity extends AppCompatActivity {
                 Environment.getExternalStorageDirectory(), ".mp4", this::onBrowseVideoPicked));
         findViewById(R.id.wbPreset).setOnClickListener(v -> showPresetDialog());
         findViewById(R.id.wbSave).setOnClickListener(v -> showSaveThemeDialog());
-        findViewById(R.id.wbApply).setOnClickListener(v -> applyTheme(draft));
+        findViewById(R.id.wbApply).setOnClickListener(v -> showApplyToDesktopDialog());
 
         wbShimmer.setOnCheckedChangeListener((b, checked) -> {
             if (syncingWorkbench) return;
@@ -638,8 +641,7 @@ public class MainActivity extends AppCompatActivity {
             if (syncingWorkbench) return;
             videoEnabled = checked;
             prefs.edit().putBoolean(PREF_VIDEO_ENABLED, checked).apply();
-            WallpaperConfig.write(videoEnabled,
-                    WallpaperConfig.toConfigPath(chosenVideoPath), WallpaperConfig.DEFAULT_PAGE);
+            WallpaperConfig.setEnabled(videoEnabled);
             applyWorkbenchSwitches();
         });
 
@@ -1081,20 +1083,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void applyTheme(ThemeItem t) {
+        applyTheme(t, WallpaperConfig.readActivePage());
+    }
+
+    private void applyTheme(ThemeItem t, int page) {
         if (t == null) return;
-        boolean ok = ThemeStore.apply(this, t, videoEnabled);
+        int target = WallpaperConfig.clampPage(page);
+        boolean ok = ThemeStore.apply(this, t, videoEnabled, target);
         if (!ok) {
             Toast.makeText(this, "配置保存失败", Toast.LENGTH_SHORT).show();
             return;
         }
-        applied = ThemeStore.current(this);
+        applied = t.copy();
+        applied.applied = true;
         chosenVideoPath = applied.videoPath;
         ensureVideoItem(chosenVideoPath);
         draft = applied.copy();
         draft.id = "";
         draft.name = "我的混搭";
         draft.applied = false;
-        Toast.makeText(this, "已应用：" + t.name
+        Toast.makeText(this, "已应用到桌面 " + (target + 1) + "：" + t.name
                 + "（" + videoLabel(t.videoPath) + " + " + styleName(t.style) + "）",
                 Toast.LENGTH_SHORT).show();
         if (currentPage == PAGE_GALLERY) renderGallery();
@@ -1407,6 +1415,26 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+
+    private void showApplyToDesktopDialog() {
+        if (draft == null) return;
+        WallpaperConfig.State cfg = WallpaperConfig.read();
+        int activePage = WallpaperConfig.readActivePage();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < WallpaperConfig.PAGE_COUNT; i++) {
+            String path = cfg.pagePath(i);
+            String current = path.isEmpty() ? "原生静态壁纸" : videoLabel(path);
+            labels.add("桌面 " + (i + 1) + (i == activePage ? "（当前）" : "")
+                    + " · " + current);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_list_item_1, labels);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("应用到哪个桌面？")
+                .setAdapter(adapter, (dialog, which) -> applyTheme(draft, which))
+                .setNegativeButton("取消", null)
+                .show();
+    }
 
     private void initOnline() {
         pages[PAGE_ONLINE] = inflatePage(R.layout.page_online);

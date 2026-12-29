@@ -7,7 +7,7 @@
 - 项目名：`MyCarTheme`
 - 应用名：`麦咖主题`
 - 包名：`com.qianxian.MyCarTheme`
-- 版本：`1.2.10`（versionCode 130）
+- 版本：`1.2.12`（versionCode 132）
 - 最低 SDK：26（Android 8.0），编译/目标 SDK：34
 - 开源协议：[MIT](LICENSE)
 
@@ -17,6 +17,7 @@
 - **所有主题 / 我的主题**：网格浏览内置与自建主题，支持主题包导入/导出、保存到本地与删除。
 - **混搭工作台**：自由组合本地视频与两类 7 种效果——音乐可视化类（频谱柱 / 环形频谱 / 波形示波 / 粒子律动）、流光边框类（单色呼吸 / 多色呼吸 / Siri 流光）；贴边柔光参数与叠加效果（扫光默认开启，音乐律动可选，仅作用于流光边框类），实时预览并应用。
 - **在线主题（开放接口）**：通过配置或代码注入第三方平台 Provider，拉取主题清单并下载视频与图片资源，落地为本地主题后一键应用。
+- **多页桌面壁纸**：与桌面原生 5 个壁纸页一一对应，每页可单独配置动态壁纸；在主屏左右拖动背景切换壁纸页时视频同步跟随，未配置的页面露出原生静态壁纸。在「混搭工作台」点击「应用到桌面」时弹窗选择应用到桌面 1–5。
 - **桌面壁纸热重载**：统一写入 `/sdcard/Movies/jetour_wallpaper.json`，由 launcher 侧内嵌桥接读取并渲染，保留桌面 widget；配套独立悬浮流光服务。
 - **内置壁纸**：APK 内置「下雪」「宁静-山林」两段视频，不释放到 sdcard，直接以 `asset:` 虚拟路径优先展示与播放；其后才是 `/sdcard/Movies` 下的本地 mp4。桌面插件需使用最新版以支持内置直读。
 
@@ -63,14 +64,14 @@ LICENSE                               MIT 开源协议全文
 
 ## 桌面壁纸同进程插件
 
-`tools/launcher_patch_plugin/` 是一个约 20KB 的平台签名系统插件（`com.qianxian.launcherpatch.plugin`，1.0.4），声明 `android:sharedUserId="android.uid.system"` 与 `android:process="com.autolink.launcher"`，因此**运行在桌面进程内部**，无需修改 429MB 的 `ALLauncher.apk`。插件把全屏 `TextureView` 插入桌面 `ConstraintLayout` 中 `wallpaperPager` 之后、卡片容器 `HorizontalNavLayouts` 之前：视频全屏铺满、无裁切无抠洞，原桌面悬浮卡片及自动滚动/拖拽始终自然位于视频之上。
+`tools/launcher_patch_plugin/` 是一个约 20KB 的平台签名系统插件（`com.qianxian.launcherpatch.plugin`，1.0.9），声明 `android:sharedUserId="android.uid.system"` 与 `android:process="com.autolink.launcher"`，因此**运行在桌面进程内部**，无需修改 429MB 的 `ALLauncher.apk`。插件把全屏 `TextureView` 插入桌面 `ConstraintLayout` 中 `wallpaperPager` 之后、卡片容器 `HorizontalNavLayouts` 之前：视频全屏铺满、无裁切无抠洞，原桌面悬浮卡片及自动滚动/拖拽始终自然位于视频之上。
 
 构建与安装：
 
 ```bash
-bash tools/launcher_patch_plugin/build.sh 1.0.4
+bash tools/launcher_patch_plugin/build.sh 1.0.9
 adb shell pm uninstall com.qianxian.launcherpatch
-adb push dist/LauncherPatchPlugin_1.0.4_<日期>_AOSP-Platform.apk /data/local/tmp/launcherpatch.apk
+adb push dist/LauncherPatchPlugin_1.0.9_<日期>_AOSP-Platform.apk /data/local/tmp/launcherpatch.apk
 adb shell pm install -r /data/local/tmp/launcherpatch.apk
 ```
 
@@ -82,14 +83,23 @@ adb shell pm install -r /data/local/tmp/launcherpatch.apk
 
 ```json
 {
-  "version": 1,
+  "version": 8,
   "enabled": true,
-  "videoPath": "/storage/emulated/0/Movies/demo.mp4",
-  "page": 0
+  "videoPath": "asset:builtin/snow.mp4",
+  "page": 0,
+  "pages": [
+    "asset:builtin/snow.mp4",
+    "asset:builtin/forest.mp4",
+    "",
+    "",
+    ""
+  ]
 }
 ```
 
-- `videoPath` 支持 `asset:builtin/...` 内置路径或本地绝对路径；默认使用内置「下雪」壁纸。
+- `pages` 数组与桌面原生 5 个壁纸页一一对应；每项支持 `asset:builtin/...` 内置路径或本地绝对路径，空字符串表示该页使用原生静态壁纸。
+- `videoPath` / `page` 保留以兼容旧配置与调试工具；插件优先按 `pages` 及桌面当前页播放。
+- 插件挂钩桌面 `ImageDragView.onPageSelected` 并轮询当前页，当前页写入 `/sdcard/Movies/jetour_wallpaper_status.json` 供设置页高亮显示；采用双层 `TextureView` 双缓冲，新视频首帧就绪后才切换可见性与释放旧播放器，避免切页瞬间露出原生静态壁纸。
 - `enabled=false` 时视频层隐藏，露出 launcher 原生静态壁纸位。
 
 ## 在线主题开放接口
